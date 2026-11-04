@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RollForward>Major</RollForward>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>Innovayse.Hostpanel.Plugins.Ameriabank.Tests</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <!-- The plugin excludes the SDK's run-time assets; the test host needs them. Same pin as the plugin. -->
+    <PackageReference Include="Hostpanel.Sdk" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Innovayse.Hostpanel.Plugins.Ameriabank\Innovayse.Hostpanel.Plugins.Ameriabank.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The manifest is read by PluginManifestTests from the test output folder. -->
+    <None Include="..\..\src\Innovayse.Hostpanel.Plugins.Ameriabank\plugin.json" Link="plugin.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../src/Innovayse.Hostpanel.Plugins.Ameriabank/assets/icon.svg" Link="assets/icon.svg" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,113 @@
+{
+  "manifestVersion": 2,
+  "id": "ameriabank",
+  "name": "Ameriabank vPOS",
+  "version": "1.0.0",
+  "author": "Innovayse",
+  "description": "Card payments through the Ameriabank vPOS hosted payment page.",
+  "type": "Payment",
+  "category": "Payment Gateways",
+  "color": "#c8102e",
+  "icon": "assets/icon.svg",
+  "entryPoint": "Innovayse.Hostpanel.Plugins.Ameriabank.Application.AmeriabankPaymentGateway",
+  "sdkVersion": "1.0",
+  "showInIntegrations": true,
+  "integrationsCategory": "Payment Gateways",
+  "settings": [
+    {
+      "key": "clientId",
+      "label": "settings.clientId.label",
+      "type": "text",
+      "required": true,
+      "description": "settings.clientId.description",
+      "placeholder": "your-client-id"
+    },
+    {
+      "key": "username",
+      "label": "settings.username.label",
+      "type": "text",
+      "required": true,
+      "description": "settings.username.description",
+      "placeholder": "api-username"
+    },
+    {
+      "key": "password",
+      "label": "settings.password.label",
+      "type": "secret",
+      "required": true,
+      "description": "settings.password.description"
+    },
+    {
+      "key": "testMode",
+      "label": "settings.testMode.label",
+      "type": "boolean",
+      "required": false,
+      "default": "true",
+      "description": "settings.testMode.description"
+    },
+    {
+      "key": "currency",
+      "label": "settings.currency.label",
+      "type": "select",
+      "required": false,
+      "default": "051",
+      "description": "settings.currency.description",
+      "options": [
+        { "value": "051", "label": "settings.currency.051" },
+        { "value": "840", "label": "settings.currency.840" },
+        { "value": "978", "label": "settings.currency.978" },
+        { "value": "643", "label": "settings.currency.643" }
+      ]
+    }
+  ],
+  "locales": {
+    "en": {
+      "settings.clientId.label": "Client ID",
+      "settings.clientId.description": "The merchant ClientID the bank issued for your vPOS terminal.",
+      "settings.username.label": "API username",
+      "settings.username.description": "The vPOS API user name the bank issued.",
+      "settings.password.label": "API password",
+      "settings.password.description": "The vPOS API password the bank issued. Stored encrypted and never shown again.",
+      "settings.testMode.label": "Test mode",
+      "settings.testMode.description": "Send requests to the bank's test environment. Switch off only when the bank has activated your live terminal.",
+      "settings.currency.label": "Currency",
+      "settings.currency.description": "The currency this terminal charges in.",
+      "settings.currency.051": "AMD, Armenian dram",
+      "settings.currency.840": "USD, US dollar",
+      "settings.currency.978": "EUR, euro",
+      "settings.currency.643": "RUB, Russian ruble"
+    },
+    "ru": {
+      "settings.clientId.label": "Client ID",
+      "settings.clientId.description": "ClientID мерчанта, выданный банком для вашего терминала vPOS.",
+      "settings.username.label": "Имя пользователя API",
+      "settings.username.description": "Имя пользователя vPOS API, выданное банком.",
+      "settings.password.label": "Пароль API",
+      "settings.password.description": "Пароль vPOS API, выданный банком. Хранится в зашифрованном виде и больше не показывается.",
+      "settings.testMode.label": "Тестовый режим",
+      "settings.testMode.description": "Отправлять запросы в тестовую среду банка. Отключайте, только когда банк активировал ваш боевой терминал.",
+      "settings.currency.label": "Валюта",
+      "settings.currency.description": "Валюта, в которой работает этот терминал.",
+      "settings.currency.051": "AMD, армянский драм",
+      "settings.currency.840": "USD, доллар США",
+      "settings.currency.978": "EUR, евро",
+      "settings.currency.643": "RUB, российский рубль"
+    },
+    "hy": {
+      "settings.clientId.label": "Client ID",
+      "settings.clientId.description": "Բանկի կողմից ձեր vPOS տերմինալի համար տրամադրված առևտրային ClientID-ն։",
+      "settings.username.label": "API-ի օգտանուն",
+      "settings.username.description": "Բանկի տրամադրած vPOS API օգտանունը։",
+      "settings.password.label": "API-ի գաղտնաբառ",
+      "settings.password.description": "Բանկի տրամադրած vPOS API գաղտնաբառը։ Պահվում է գաղտնագրված և այլևս չի ցուցադրվում։",
+      "settings.testMode.label": "Թեստային ռեժիմ",
+      "settings.testMode.description": "Հարցումները ուղարկել բանկի թեստային միջավայր։ Անջատեք միայն այն ժամանակ, երբ բանկը ակտիվացրել է ձեր իրական տերմինալը։",
+      "settings.currency.label": "Արժույթ",
+      "settings.currency.description": "Արժույթը, որով աշխատում է այս տերմինալը։",
+      "settings.currency.051": "AMD, հայկական դրամ",
+      "settings.currency.840": "USD, ԱՄՆ դոլար",
+      "settings.currency.978": "EUR, եվրո",
+      "settings.currency.643": "RUB, ռուսական ռուբլի"
+    }
+  }
+}

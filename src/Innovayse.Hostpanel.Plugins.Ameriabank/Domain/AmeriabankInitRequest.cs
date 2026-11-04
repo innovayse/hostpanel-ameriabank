@@ -1,0 +1,11 @@
+namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
+
+/// <summary>Input for registering a payment with the vPOS (<c>InitPayment</c>).</summary>
+/// <param name="OrderId">Numeric merchant order id, unique per attempt (see <see cref="AmeriabankOrderIds"/>).</param>
+/// <param name="Amount">Amount in major units, for example 1200.00.</param>
+/// <param name="Currency">ISO 4217 numeric currency code.</param>
+/// <param name="BackUrl">Absolute address the payer returns to.</param>
+/// <param name="Description">Optional description, already sanitised.</param>
+/// <param name="Opaque">Optional merchant data the bank hands back with the payment details.</param>
+internal sealed record AmeriabankInitRequest(
+    long OrderId, decimal Amount, string Currency, string BackUrl, string? Description, string? Opaque);

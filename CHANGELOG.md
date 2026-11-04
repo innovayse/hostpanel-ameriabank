@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to this plugin are documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## [Unreleased]
+
+### Added
+
+- The gateway implements `IPaymentCancelPlugin`: `CancelPayment` answers `Cancelled`; after a refusal one
+  `GetPaymentDetails` tells `AlreadyCancelled` (reversed) from `NotCancellable` (deposited, refunded or declined), so a
+  repeated cancel never fails. Any other refusal, and every transport failure, is thrown.
+- English, Russian and Armenian texts and input placeholders for every setting in `plugin.json`.
+- The return address is checked before the bank is called: it must be an absolute `https` address without credentials.
+- A redirect answer to a call that carries credentials is refused.
+
+### Changed
+
+- Built against `Hostpanel.Sdk` `[3.0.0]` (the package was `Innovayse.SDK`); `nuget.config` keeps nuget.org as the only
+  active source and carries a commented-out local source for verifying an unreleased SDK.
+- `RefundAsync(RefundInstruction, CancellationToken)` is implemented. The vPOS `RefundPayment` call has no idempotency
+  key, so the host's `RefundId` is not sent. `GetPaymentDetails` is read first and the refund is skipped when its
+  `RefundedAmount` is at least `AlreadyRefundedMinor + AmountMinor` of the instruction, so a retry is skipped and a later
+  smaller partial refund is sent. Without a `RefundedAmount` in the answer the bank refusing a refund beyond the
+  refundable amount is the only protection. A status that cannot be read throws and nothing is refunded.
+- `CancelPaymentAsync` now returns the SDK's `PaymentCancelResult` instead of nothing.
+- Only the bank's response code is logged on a refusal; its message text is not.
+- The host's order number must be in the format `INV<invoiceId>-<ten digit second>`; any other text is refused, which is
+  what makes two distinct order numbers give two distinct `OrderID` values.
+- A paid status reports no amount when the bank sent neither a deposited nor an approved amount, instead of the
+  registered one.
+- A description cut to the length limit no longer splits a surrogate pair.
+- The vendor types (payment details, init request, client, options, exception, failure kind) are internal to the plugin.
+- `release.yml` keeps the signing secrets in the signing step only and refuses a tag whose commit is not on `main`.
+
+- The code is organised in three layers (Domain, Application, Infrastructure) under the namespace
+  `Innovayse.Hostpanel.Plugins.Ameriabank`, and the manifest entry point names the new type. The plugin is published by Innovayse,
+  the manifest author is Innovayse and the repository is proprietary.
+- Central package versions, the shared `.editorconfig`, a layer architecture test, the house rules in `rules/`,
+  `ci.yml` and a `release.yml` that signs with a signer pinned by `HOSTPANEL_SIGNER_REF`.
+
+## [1.0.0]
+
+### Added
+
+- Ameriabank vPOS 3.x payment gateway plugin built against `Innovayse.SDK` 2.0.0, manifest version 2.
+- Typed settings: client id, API username, API password (secret), test mode and currency.
+- `InitPayment` and the hosted payment page redirect, `GetPaymentDetails` as the only confirmation of a payment,
+  `RefundPayment`, and `CancelPayment` as an extra public method.
+- Unit tests over a fake HTTP handler, and a manifest test that pins `plugin.json` to the code.
+- CI workflow, and a tag workflow that builds, tests, packs and signs the package in a protected environment.

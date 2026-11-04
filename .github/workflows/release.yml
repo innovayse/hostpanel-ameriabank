@@ -1,0 +1,205 @@
+name: Release
+
+# Builds, tests, packs and signs the plugin when a version tag is pushed, then attaches the signed zip to a GitHub
+# release.
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Two jobs. "verify" builds and tests with no access to any secret. "release" runs in the protected "release"
+# environment, which holds the signing key and requires a reviewer's approval before the job starts (set both up under
+# Settings, Environments; restrict its deployment tags to v*). Secrets of an environment are only handed to a job that
+# names it, so no other workflow, branch or pull request can read the key.
+#
+# Environment "release" needs:
+#   secret   PLUGIN_SIGNING_KEY       base64 of the 32-byte Ed25519 private key (the file `keygen` writes)
+#   secret   PLUGIN_SIGNING_KEY_ID    the key id operators trust in PluginSigning:OperatorKeys
+# Repository variable:
+#   HOSTPANEL_SIGNER_REF              full commit SHA of innovayse/hostpanel to build the PluginSigner tool from.
+#                                     Pin a commit, never a branch, so the tool that touches the key cannot change
+#                                     under a release.
+#
+# The key file is written outside the git working tree (the signing tool refuses one inside) and deleted when the job
+# ends, pass or fail.
+#
+# Third-party actions are pinned to a commit SHA with the version in a comment.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  PROJECT_DIR: src/Innovayse.Hostpanel.Plugins.Ameriabank
+  SOLUTION: Innovayse.Hostpanel.Plugins.Ameriabank.sln
+  PLUGIN_ID: ameriabank
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Full history: the ancestor check below needs the commits between the tag and main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: The tagged commit is on main
+        run: |
+          set -eu
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tagged commit $GITHUB_SHA is not an ancestor of origin/main. Merge it to main first, then tag."
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: The tag, the project and the manifest agree on the version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+          tag="${TAG_NAME#v}"
+          project=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$PROJECT_DIR/Innovayse.Hostpanel.Plugins.Ameriabank.csproj" | head -n 1)
+          manifest=$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$PROJECT_DIR/plugin.json" | head -n 1)
+          echo "tag=$tag project=$project manifest=$manifest"
+          if [ "$tag" != "$project" ] || [ "$tag" != "$manifest" ]; then
+            echo "The tag $TAG_NAME, <Version> in the project and version in plugin.json must be the same."
+            exit 1
+          fi
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build (warnings are errors)
+        run: dotnet build "$SOLUTION" -c Release --no-restore -p:ContinuousIntegrationBuild=true
+
+      - name: Test
+        run: dotnet test "$SOLUTION" -c Release --no-build
+
+  release:
+    name: Pack, sign and publish
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The protected environment: required reviewers, deployment tags v*, and the signing key.
+    environment: release
+    permissions:
+      # Creates the release and uploads the zip.
+      contents: write
+    env:
+      HOSTPANEL_SIGNER_REF: ${{ vars.HOSTPANEL_SIGNER_REF }}
+      TAG_NAME: ${{ github.ref_name }}
+    steps:
+      - name: Check the signer is pinned
+        run: |
+          set -eu
+          if ! printf '%s' "$HOSTPANEL_SIGNER_REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Set the HOSTPANEL_SIGNER_REF repository variable to a full commit SHA of innovayse/hostpanel."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6
+        with:
+          # 8 builds the plugin, 9 builds the signer.
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Build the plugin
+        run: |
+          dotnet restore "$PROJECT_DIR/Innovayse.Hostpanel.Plugins.Ameriabank.csproj"
+          dotnet build "$PROJECT_DIR/Innovayse.Hostpanel.Plugins.Ameriabank.csproj" -c Release --no-restore -p:ContinuousIntegrationBuild=true
+
+      - name: Stage the package folder (the assembly and the manifest, nothing else)
+        run: |
+          set -eu
+          mkdir -p "dist/$PLUGIN_ID"
+          cp "$PROJECT_DIR/bin/Release/net8.0/Innovayse.Hostpanel.Plugins.Ameriabank.dll" "dist/$PLUGIN_ID/"
+          cp "$PROJECT_DIR/plugin.json" "dist/$PLUGIN_ID/"
+          mkdir -p "dist/$PLUGIN_ID/assets"
+          cp "$PROJECT_DIR/assets/icon.svg" "dist/$PLUGIN_ID/assets/"
+          count=$(find "dist/$PLUGIN_ID" -type f | wc -l)
+          if [ "$count" -ne 3 ]; then
+            echo "Expected exactly 3 files in the package folder, found $count."
+            exit 1
+          fi
+
+      # The signing tool lives in the public host repository and shares the host's own signature code, so the
+      # signature is made by the same code that checks it. Pinned by HOSTPANEL_SIGNER_REF.
+      - name: Get the signing tool
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: innovayse/hostpanel
+          ref: ${{ vars.HOSTPANEL_SIGNER_REF }}
+          path: .hostpanel
+          submodules: recursive
+          persist-credentials: false
+
+      # The only step that sees the signing secrets: they are in this step's env and nowhere else, so the build, the
+      # signer checkout and every other step run without them.
+      - name: Sign the package folder
+        env:
+          PLUGIN_SIGNING_KEY: ${{ secrets.PLUGIN_SIGNING_KEY }}
+          PLUGIN_SIGNING_KEY_ID: ${{ secrets.PLUGIN_SIGNING_KEY_ID }}
+        run: |
+          set -eu
+          if [ -z "$PLUGIN_SIGNING_KEY" ]; then
+            echo "The environment secret PLUGIN_SIGNING_KEY is not set."
+            exit 1
+          fi
+          if ! printf '%s' "$PLUGIN_SIGNING_KEY_ID" | grep -Eq '^[a-z0-9][a-z0-9._-]{0,63}$'; then
+            echo "The environment secret PLUGIN_SIGNING_KEY_ID is missing or is not a valid key id."
+            exit 1
+          fi
+          key_file="$RUNNER_TEMP/plugin-signing.key"
+          umask 077
+          printf '%s\n' "$PLUGIN_SIGNING_KEY" > "$key_file"
+          dotnet run -c Release -p:InnovayseSso=false --project .hostpanel/backend/tools/Innovayse.Hostpanel.PluginSigner -- sign "dist/$PLUGIN_ID" "$key_file" "$PLUGIN_SIGNING_KEY_ID"
+          test -f "dist/$PLUGIN_ID/plugin.sig"
+          grep -q "\"$PLUGIN_SIGNING_KEY_ID\"" "dist/$PLUGIN_ID/plugin.sig"
+
+      - name: Remove the key file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/plugin-signing.key"
+
+      - name: Zip and checksum
+        run: |
+          set -eu
+          mkdir -p artifacts
+          zip_name="hostpanel-ameriabank-${TAG_NAME#v}.zip"
+          (cd "dist/$PLUGIN_ID" && zip -X -r "../../artifacts/$zip_name" .)
+          (cd artifacts && sha256sum "$zip_name" > "$zip_name.sha256")
+          ls -l artifacts
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hostpanel-ameriabank-${{ github.ref_name }}
+          path: artifacts
+          if-no-files-found: error
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create "$TAG_NAME" artifacts/*.zip artifacts/*.sha256 \
+            --verify-tag \
+            --title "Ameriabank vPOS ${TAG_NAME#v}" \
+            --notes "Signed plugin package. Upload the zip on the Plugins page, and add the public key that signed it to PluginSigning:OperatorKeys first. See CHANGELOG.md for what changed."
