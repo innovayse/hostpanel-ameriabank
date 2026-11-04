@@ -2,7 +2,7 @@
 
 Card payments through the Ameriabank vPOS 3.x hosted payment page, as an external payment plugin for
 [Hostpanel](https://github.com/innovayse/hostpanel), published by Innovayse. It is built only against the plugin SDK
-([`Hostpanel.Sdk` 3.0.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
+([`Hostpanel.Sdk` 3.1.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
 The manifest's `sdkVersion` of `1.0` is the plugin contract level the host checks, not the version of the SDK package:
 the package is at 3.0.0 while the contract level it implements is still 1.0.
 
