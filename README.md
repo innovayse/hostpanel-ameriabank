@@ -20,8 +20,8 @@ refund a payment and reverse one that is not settled yet.
 
 ## Install
 
-1. Download `hostpanel-ameriabank-<version>.zip` from the
-   [releases](../../releases) page. Check it against the `.sha256` file beside it.
+1. Download `hostpanel-ameriabank-<version>.zip` from the plugin page on the
+   [plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/ameriabank). Check it against the `.sha256` file beside it.
 2. The package is signed. Add the public key of the release key to your deployment's
    `PluginSigning:OperatorKeys` (`PluginSigning__OperatorKeys__0__KeyId` and `__PublicKey`), or the host
    refuses it with `PLUGIN_SIGNATURE_KEY_UNKNOWN`.
