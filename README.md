@@ -1,10 +1,18 @@
 # Hostpanel Ameriabank plugin
 
+[Hostpanel](https://github.com/innovayse/hostpanel) |
+[Documentation](https://hostpanel.innovayse.com/docs/) |
+[Payment gateway guide](https://hostpanel.innovayse.com/docs/payments/gateways) |
+[Ameriabank on the plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/ameriabank) |
+[Discord](https://discord.gg/NfqTkyTgD)
+
+**Where to get it.** This plugin has its own page on the [plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/ameriabank). **Configuration.** The settings are listed below. For how payment gateways are set up and how online payments are confirmed, see the [payment gateway guide](https://hostpanel.innovayse.com/docs/payments/gateways) in the Hostpanel documentation.
+
 Card payments through the Ameriabank vPOS 3.x hosted payment page, as an external payment plugin for
 [Hostpanel](https://github.com/innovayse/hostpanel), published by Innovayse. It is built only against the plugin SDK
 ([`Hostpanel.Sdk` 3.1.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
 The manifest's `sdkVersion` of `1.0` is the plugin contract level the host checks, not the version of the SDK package:
-the package is at 3.0.0 while the contract level it implements is still 1.0.
+the package is at 3.1.0 while the contract level it implements is still 1.0.
 
 The plugin registers a payment, sends the payer to the bank's page, and decides whether the invoice is paid
 by asking the bank (`GetPaymentDetails`), not by trusting the parameters of the return address. It can also
@@ -12,8 +20,8 @@ refund a payment and reverse one that is not settled yet.
 
 ## Install
 
-1. Download `hostpanel-ameriabank-<version>.zip` from the
-   [releases](../../releases) page. Check it against the `.sha256` file beside it.
+1. Download `hostpanel-ameriabank-<version>.zip` from the plugin page on the
+   [plugin marketplace](https://plugins-hostpanel.innovayse.com/plugins/ameriabank). Check it against the `.sha256` file beside it.
 2. The package is signed. Add the public key of the release key to your deployment's
    `PluginSigning:OperatorKeys` (`PluginSigning__OperatorKeys__0__KeyId` and `__PublicKey`), or the host
    refuses it with `PLUGIN_SIGNATURE_KEY_UNKNOWN`.
