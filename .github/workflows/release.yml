@@ -126,7 +126,7 @@ jobs:
           dotnet restore "$PROJECT_DIR/Innovayse.Hostpanel.Plugins.Ameriabank.csproj"
           dotnet build "$PROJECT_DIR/Innovayse.Hostpanel.Plugins.Ameriabank.csproj" -c Release --no-restore -p:ContinuousIntegrationBuild=true
 
-      - name: Stage the package folder (the assembly and the manifest, nothing else)
+      - name: Stage the package folder (the assembly, the manifest, the icon and the cover image, nothing else)
         run: |
           set -eu
           mkdir -p "dist/$PLUGIN_ID"
@@ -134,9 +134,11 @@ jobs:
           cp "$PROJECT_DIR/plugin.json" "dist/$PLUGIN_ID/"
           mkdir -p "dist/$PLUGIN_ID/assets"
           cp "$PROJECT_DIR/assets/icon.svg" "dist/$PLUGIN_ID/assets/"
+          mkdir -p "dist/$PLUGIN_ID/screenshots"
+          cp screenshots/*.webp "dist/$PLUGIN_ID/screenshots/"
           count=$(find "dist/$PLUGIN_ID" -type f | wc -l)
-          if [ "$count" -ne 3 ]; then
-            echo "Expected exactly 3 files in the package folder, found $count."
+          if [ "$count" -ne 4 ]; then
+            echo "Expected exactly 4 files in the package folder, found $count."
             exit 1
           fi
 

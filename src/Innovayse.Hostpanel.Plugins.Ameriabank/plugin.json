@@ -8,6 +8,7 @@
   "type": "Payment",
   "category": "Payment Gateways",
   "color": "#c8102e",
+  "tags": ["payments", "cards", "armenia", "bank"],
   "icon": "assets/icon.svg",
   "entryPoint": "Innovayse.Hostpanel.Plugins.Ameriabank.Application.AmeriabankPaymentGateway",
   "sdkVersion": "1.0",
