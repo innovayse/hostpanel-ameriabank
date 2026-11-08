@@ -145,6 +145,7 @@ protected `release` environment of this repository; it is never in the repositor
    ancestor of `origin/main`, that the tag, the project version and the manifest version agree, builds and tests, then waits for a reviewer to approve the `release` environment.
 4. After approval it stages exactly `Innovayse.Hostpanel.Plugins.Ameriabank.dll`, `plugin.json`, `assets/icon.svg` and the `screenshots/` cover image (no SDK or host assembly), signs the folder with the Hostpanel
    `PluginSigner`, zips it as `hostpanel-ameriabank-X.Y.Z.zip` and publishes a GitHub release with the zip and its SHA-256.
+5. The `publish` job uploads that signed zip, downloaded from the release, to the plugin marketplace.
 
 One-time setup by the repository owner:
 
@@ -155,6 +156,28 @@ One-time setup by the repository owner:
    Add the environment secrets `PLUGIN_SIGNING_KEY` (the content of the key file) and `PLUGIN_SIGNING_KEY_ID`.
 3. Add the repository variable `HOSTPANEL_SIGNER_REF`: the full commit SHA of the public Hostpanel repository the signer is
    built from. A commit, never a branch, so the tool that touches the key cannot change under a release.
+
+**Marketplace.** After the GitHub release the `publish` job uploads the signed zip, downloaded from that release, to the plugin
+marketplace (`POST /v1/plugins/ameriabank/versions`). Required configuration, by name only:
+
+| Name | Kind | Where | Meaning |
+|---|---|---|---|
+| `HOSTPANEL_PLUGINS_API_KEY` | secret | `release` environment | Upload-only organization API key (prefix `hpk_`) of the official publisher. |
+| `HOSTPANEL_PLUGINS_API_URL` | variable | organization or repository | The https origin of the marketplace API: an `innovayse.com` subdomain (`https://<name>.innovayse.com`), without a path, port or user info. |
+
+The `release` job refuses to start when either is missing or the URL is not an `innovayse.com` https origin, before anything
+is signed or released, so publishing is never skipped silently. The key is read from the environment only and is never
+printed. A re-run is safe: when the GitHub release for the tag already exists, the `plan` job skips building, signing and
+creating it, and the `publish` job uploads the signed zip downloaded from that release, so the marketplace always gets the
+same bytes. A `409 VERSION_ALREADY_PUBLISHED` counts as success only when the sha256 the marketplace reports for that
+version equals the release asset's; a different package under the same version fails the job. A `201` whose version
+status is `InReview` is reported as a warning and in the job summary: the version is stored but is not offered until a
+marketplace administrator publishes it. Any other answer fails the job with the API's error type and detail, printed
+inside a stop-commands block so server text cannot start a workflow command.
+
+To retry only the upload for an existing release, run the `Release` workflow by hand (workflow_dispatch) from the tag ref
+itself and enter the same tag as the `tag` input. It runs the `publish` job alone, in the `release` environment. The id
+`ameriabank` must already be reserved under the official publisher.
 
 A signature does not block a downgrade: to revoke a bad release, remove its public key from `PluginSigning:OperatorKeys`.
 
