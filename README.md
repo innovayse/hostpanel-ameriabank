@@ -123,7 +123,7 @@ src/Innovayse.Hostpanel.Plugins.Ameriabank/
   Application/       AmeriabankPaymentGateway (the entry point), Interfaces/IAmeriabankApi (the port)
   Infrastructure/    AmeriabankApiClient, endpoints, Json/, Configuration/, Exceptions/
   plugin.json        the manifest shipped in the package
-  assets/icon.svg    the plugin icon named by "icon" in plugin.json (a plain wordmark placeholder on the brand colour; replace it with the official logo)
+  assets/icon.svg    the plugin icon named by "icon" in plugin.json (the official Ameriabank mark from ameriabank.am)
 screenshots/ameriabank-cover.webp   the cover image the marketplace shows (WebP, at most 2 MiB), shipped in the package
 design/ameriabank-cover.svg         the editable source of the cover image (not packaged)
 tests/Innovayse.Hostpanel.Plugins.Ameriabank.Tests/   mirrors src/, plus Architecture/ and Fixtures/

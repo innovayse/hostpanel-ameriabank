@@ -18,6 +18,7 @@ All notable changes to this plugin are documented in this file. The format is ba
 
 ### Changed
 
+- The plugin icon is now the official Ameriabank mark (the rounded square with the arch, in the brand green) instead of the text placeholder.
 - Built against `Hostpanel.Sdk` `[3.0.0]` (the package was `Innovayse.SDK`); `nuget.config` keeps nuget.org as the only
   active source and carries a commented-out local source for verifying an unreleased SDK.
 - `RefundAsync(RefundInstruction, CancellationToken)` is implemented. The vPOS `RefundPayment` call has no idempotency
