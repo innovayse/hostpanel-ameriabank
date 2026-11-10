@@ -5,7 +5,7 @@ All notable changes to this plugin are documented in this file. The format is ba
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
-## [1.0.2] - unreleased
+## [1.0.2] - 2026-11-11
 
 ### Added
 
