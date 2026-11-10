@@ -55,13 +55,14 @@ jobs:
           mkdir -p dist/ameriabank
           cp "$out/Innovayse.Hostpanel.Plugins.Ameriabank.dll" dist/ameriabank/
           cp "$PROJECT_DIR/plugin.json" dist/ameriabank/
+          cp CHANGELOG.md dist/ameriabank/
           mkdir -p dist/ameriabank/assets
           cp "$PROJECT_DIR/assets/icon.svg" dist/ameriabank/assets/
           mkdir -p dist/ameriabank/screenshots
           cp screenshots/*.webp dist/ameriabank/screenshots/
           count=$(find dist/ameriabank -type f | wc -l)
-          if [ "$count" -ne "$((3 + $(ls screenshots/*.webp | wc -l)))" ]; then
-            echo "Expected the assembly, the manifest, the icon and the screenshots only, found $count files."
+          if [ "$count" -ne "$((4 + $(ls screenshots/*.webp | wc -l)))" ]; then
+            echo "Expected the assembly, the manifest, the changelog, the icon and the screenshots only, found $count files."
             exit 1
           fi
           if [ -e "$out/Hostpanel.Sdk.dll" ]; then
