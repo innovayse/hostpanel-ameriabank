@@ -170,14 +170,20 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <see cref="RefundInstruction.AmountMinor"/>: the payment id is answered and nothing is sent. Otherwise the refund
     /// is sent, so a second, smaller partial refund is told apart from a retry. An answer without a
     /// <c>RefundedAmount</c> counts as nothing refunded; the bank refusing a refund beyond what is still refundable is
-    /// then the only protection. A status that cannot be read throws and nothing is refunded.
+    /// then the only protection. A <c>RefundedAmount</c> that is present but not an exact amount (more than two decimals,
+    /// or too large) cannot be compared, so it throws and nothing is sent. A status that cannot be read throws and
+    /// nothing is refunded.
     /// </summary>
     /// <param name="instruction">The payment id, the amount in minor units, the host's refund id and what was refunded before.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The payment id, the one reference the bank's answer allows; the same on a repeat.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="instruction"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The amount is zero or negative, or the already refunded amount is negative.</exception>
-    /// <exception cref="AmeriabankApiException">The status could not be read, or the bank refused the refund or the call failed.</exception>
+    /// <exception cref="OverflowException">The already refunded amount plus the amount does not fit a <see cref="long"/>; nothing is sent.</exception>
+    /// <exception cref="AmeriabankApiException">
+    /// The status could not be read, its <c>RefundedAmount</c> is present but not an exact amount, or the bank refused the
+    /// refund or the call failed.
+    /// </exception>
     public async Task<string> RefundAsync(RefundInstruction instruction, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(instruction);
@@ -199,10 +205,19 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                 details.ResponseCode);
         }
 
-        var refundedMinor = details.RefundedAmount is { } refunded ? AmeriabankAmounts.ToMinor(refunded) ?? 0 : 0;
+        // An absent total means nothing was refunded. A total that is present but not an exact amount cannot be compared
+        // with the refund, so the refund is not sent: it might have landed already.
+        long refundedMinor = 0;
+        if (details.RefundedAmount is { } refunded)
+        {
+            refundedMinor = AmeriabankAmounts.ToMinor(refunded)
+                ?? throw new AmeriabankApiException(
+                    AmeriabankFailureKind.Transport,
+                    $"{AmeriabankEndpoints.GetPaymentDetails}: the refunded total is not an exact amount.");
+        }
 
         // The bank reports a total, not a per-refund record: reaching the earlier total plus this amount means it landed.
-        if (refundedMinor >= instruction.AlreadyRefundedMinor + instruction.AmountMinor)
+        if (refundedMinor >= checked(instruction.AlreadyRefundedMinor + instruction.AmountMinor))
         {
             _logger.LogInformation(
                 "Ameriabank refund {RefundId} for gateway payment {PaymentId} skipped: {RefundedMinor} refunded covers {AlreadyRefundedMinor} before plus {AmountMinor}",

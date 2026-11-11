@@ -111,15 +111,16 @@ public class AmeriabankPaymentGatewayStatusTests
     /// the registered figure is what was asked for, not what the bank took, and the host skips its checks for a missing value.
     /// </summary>
     /// <param name="body">The details answer.</param>
+    /// <param name="reason">A part of the reason the warning gives.</param>
     [Theory]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"Currency":"051"}""")]
-    public async Task GetStatusAsync_WhenDepositedWithoutWhatTheHostChecks_IsPending(string body)
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""", "deposited currency")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""", "deposited currency")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"Currency":"051"}""", "deposited amount")]
+    public async Task GetStatusAsync_WhenDepositedWithoutWhatTheHostChecks_IsPending(string body, string reason)
     {
         var bank = new FakeHttpMessageHandler();
         bank.EnqueueJson(body);
@@ -132,7 +133,7 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Null(status.TransactionId);
         Assert.Null(status.AmountMinor);
         Assert.Null(status.Currency);
-        Assert.Single(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal));
+        Assert.Single(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal) && message.Contains(reason, StringComparison.Ordinal));
     }
 
     /// <summary>A valid deposited payment is paid and logs no warning.</summary>
