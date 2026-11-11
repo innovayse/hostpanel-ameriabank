@@ -124,7 +124,18 @@ public class AmeriabankHelpersTests
         Assert.Equal(1200.00m, AmeriabankAmounts.ToMajor(120000));
         Assert.Equal(0.05m, AmeriabankAmounts.ToMajor(5));
         Assert.Equal(120000L, AmeriabankAmounts.ToMinor(1200.00m));
-        Assert.Equal(1051L, AmeriabankAmounts.ToMinor(10.505m));
+    }
+
+    /// <summary>A gateway amount with more than two decimals, or too large for a long, is unknown and never rounded.</summary>
+    /// <param name="major">The amount in major units.</param>
+    [Theory]
+    [InlineData("10.505")]
+    [InlineData("0.001")]
+    [InlineData("99999999999999999999")]
+    [InlineData("-79228162514264337593543950335")]
+    public void ToMinor_ReturnsNullWhenTheAmountIsNotExactToTheMinorUnit(string major)
+    {
+        Assert.Null(AmeriabankAmounts.ToMinor(decimal.Parse(major, System.Globalization.CultureInfo.InvariantCulture)));
     }
 
     /// <summary>Numeric and alphabetic codes both normalise to the numeric one; anything else is unsupported.</summary>

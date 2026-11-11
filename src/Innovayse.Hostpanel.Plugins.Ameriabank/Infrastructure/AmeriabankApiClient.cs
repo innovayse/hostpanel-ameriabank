@@ -138,8 +138,7 @@ internal sealed class AmeriabankApiClient : IAmeriabankApi
             Currency: AmeriabankJson.GetString(root, AmeriabankFields.Currency),
             Rrn: AmeriabankJson.GetString(root, AmeriabankFields.Rrn),
             ApprovalCode: AmeriabankJson.GetString(root, AmeriabankFields.ApprovalCode),
-            RefundedAmount: AmeriabankJson.GetDecimal(root, AmeriabankFields.RefundedAmount),
-            PaymentId: AmeriabankJson.GetString(root, AmeriabankFields.PaymentId));
+            RefundedAmount: AmeriabankJson.GetDecimal(root, AmeriabankFields.RefundedAmount));
     }
 
     /// <summary>Refunds a captured payment, fully or partially.</summary>

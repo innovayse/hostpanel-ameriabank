@@ -14,10 +14,6 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 /// The total already refunded, in major units (<c>RefundedAmount</c>); <see langword="null"/> when the answer carries
 /// none, which the refund rule reads as nothing refunded.
 /// </param>
-/// <param name="PaymentId">
-/// The gateway's <c>PaymentID</c> the answer is about, or <see langword="null"/> when the answer carries none. A paid
-/// status is held as pending when it names another payment than the one the host asked about.
-/// </param>
 internal sealed record AmeriabankPaymentDetails(
     string? ResponseCode,
     int? OrderStatus,
@@ -28,5 +24,4 @@ internal sealed record AmeriabankPaymentDetails(
     string? Currency,
     string? Rrn,
     string? ApprovalCode,
-    decimal? RefundedAmount = null,
-    string? PaymentId = null);
+    decimal? RefundedAmount = null);

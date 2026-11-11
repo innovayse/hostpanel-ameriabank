@@ -48,7 +48,7 @@ refund a payment and reverse one that is not settled yet.
 | Host contract (`IPaymentPlugin`) | vPOS operation | Notes |
 |---|---|---|
 | `CreatePaymentAsync` | `POST api/VPOS/InitPayment` | One-stage payment (`PaymentServiceType` 1). `ResponseCode` 1 is success. Returns `PaymentID` as the gateway order id and `{base}/Payments/Pay?id={PaymentID}&lang={am\|ru\|en}` as the redirect. |
-| `GetStatusAsync` | `POST api/VPOS/GetPaymentDetails` | Paid only when `OrderStatus` is 2 (deposited) and `ResponseCode` is `00`. The amount and currency are reported so the host can refuse a mismatch. A deposited payment with no positive deposited or approved amount, no currency the plugin charges in, or the payment id of another payment in the answer stays pending with a warning. An answer that names no payment id is taken as the answer for the id asked about. |
+| `GetStatusAsync` | `POST api/VPOS/GetPaymentDetails` | Paid only when `OrderStatus` is 2 (deposited) and `ResponseCode` is `00`. The amount and currency are reported so the host can refuse a mismatch. A deposited payment with no positive deposited or approved amount that is exact to the minor unit, or no currency the plugin charges in, stays pending with a warning. |
 | `RefundAsync(RefundInstruction)` | `POST api/VPOS/RefundPayment` | Major-unit `Amount`, full or partial. `ResponseCode` `00` is success. The bank has no idempotency key, so the host's `RefundId` is not sent. `GetPaymentDetails` is read first and the refund is skipped, answering the payment id, when its `RefundedAmount` is at least `AlreadyRefundedMinor + AmountMinor` of the instruction; otherwise it is sent, so a smaller second partial refund goes through and only a retry is skipped. If the answer carries no `RefundedAmount` the plugin counts nothing as refunded and the bank refusing a refund beyond the refundable amount is the only protection. A status that cannot be read throws and nothing is refunded. |
 | `CancelPaymentAsync` (`IPaymentCancelPlugin`) | `POST api/VPOS/CancelPayment` | Reverses a payment that is not settled: `Cancelled`. A refusal is followed by one `GetPaymentDetails`: reversed is `AlreadyCancelled`, deposited, refunded or declined is `NotCancellable`, anything else rethrows the refusal. |
 
@@ -64,8 +64,9 @@ Two checks run before or around a call that carries credentials. The return addr
 `https` address with no credentials in it, or `CreatePaymentAsync` refuses it before the bank is called. A redirect
 answer (HTTP 3xx), or an answer that came from another address than the one posted to, is refused as a transport
 failure: the host owns the HTTP handler, so this code cannot switch redirects off, and it never follows one itself.
-A paid status reports the deposited amount, else the approved one, and no amount when the bank sent neither; the
-registered amount is never reported as the captured one.
+A paid status reports the deposited amount, else the approved one. A deposited payment with neither, with an amount finer than a luma
+(never rounded) or with no currency the plugin charges in stays pending with a warning; the registered amount is never reported as the
+captured one.
 
 ## Assumptions to verify in the sandbox
 

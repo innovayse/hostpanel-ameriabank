@@ -17,7 +17,7 @@ public class AmeriabankPaymentGatewayStatusTests
     /// <returns>The JSON body.</returns>
     private static string Details(string orderStatus, string responseCode = "00")
     {
-        return $$"""{"ResponseCode":"{{responseCode}}","PaymentID":"{{PaymentId}}","OrderStatus":"{{orderStatus}}","PaymentState":"x","Amount":1200.0,"ApprovedAmount":1200.0,"DepositedAmount":1200.0,"Currency":"051","rrn":"123456789012","ApprovalCode":"A1B2C3"}""";
+        return $$"""{"ResponseCode":"{{responseCode}}","OrderStatus":"{{orderStatus}}","PaymentState":"x","Amount":1200.0,"ApprovedAmount":1200.0,"DepositedAmount":1200.0,"Currency":"051","rrn":"123456789012","ApprovalCode":"A1B2C3"}""";
     }
 
     /// <summary>A deposited payment with code 00 is paid, with the transaction reference, amount and numeric currency.</summary>
@@ -44,7 +44,7 @@ public class AmeriabankPaymentGatewayStatusTests
     public async Task GetStatusAsync_NormalisesAnAlphabeticCurrency()
     {
         var bank = new FakeHttpMessageHandler();
-        bank.EnqueueJson("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"DepositedAmount":10.5,"Currency":"USD"}""");
+        bank.EnqueueJson("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.5,"Currency":"USD"}""");
         var gateway = TestGateway.Create(bank);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
@@ -106,23 +106,25 @@ public class AmeriabankPaymentGatewayStatusTests
     }
 
     /// <summary>
-    /// A deposited payment whose answer states no positive deposited or approved amount, no currency the plugin charges in,
-    /// or the id of another payment is held as pending, never paid: the registered figure is what was asked for, not what
-    /// the bank took, and the host skips its checks for a value that is missing.
+    /// A deposited payment whose answer states no positive deposited or approved amount (a registered amount alone does not
+    /// count, or one finer than a luma) or no currency the plugin charges in is held as pending with a warning, never paid:
+    /// the registered figure is what was asked for, not what the bank took, and the host skips its checks for a missing value.
     /// </summary>
     /// <param name="body">The details answer.</param>
     [Theory]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""")]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""")]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""")]
-    [InlineData("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000002","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"051"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"Currency":"051"}""")]
     public async Task GetStatusAsync_WhenDepositedWithoutWhatTheHostChecks_IsPending(string body)
     {
         var bank = new FakeHttpMessageHandler();
         bank.EnqueueJson(body);
-        var gateway = TestGateway.Create(bank);
+        var log = new RecordingLogger();
+        var gateway = TestGateway.Create(bank, log: log);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
 
@@ -130,21 +132,22 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Null(status.TransactionId);
         Assert.Null(status.AmountMinor);
         Assert.Null(status.Currency);
+        Assert.Single(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal));
     }
 
-    /// <summary>An answer that names no payment id is the bank's answer to the id the host asked about, so it is paid under that id.</summary>
+    /// <summary>A valid deposited payment is paid and logs no warning.</summary>
     [Fact]
-    public async Task GetStatusAsync_WhenTheAnswerNamesNoPaymentId_IsPaidForTheRequestedPayment()
+    public async Task GetStatusAsync_WhenDepositedWithAmountAndCurrency_LogsNoWarning()
     {
         var bank = new FakeHttpMessageHandler();
-        bank.EnqueueJson("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"051"}""");
-        var gateway = TestGateway.Create(bank);
+        bank.EnqueueJson(Details("2"));
+        var log = new RecordingLogger();
+        var gateway = TestGateway.Create(bank, log: log);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
 
         Assert.Equal(GatewayPaymentState.Paid, status.State);
-        Assert.Equal(PaymentId, status.TransactionId);
-        Assert.Equal(120000L, status.AmountMinor);
+        Assert.DoesNotContain(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal));
     }
 
     /// <summary>With no deposited amount the approved one is reported.</summary>
@@ -152,7 +155,7 @@ public class AmeriabankPaymentGatewayStatusTests
     public async Task GetStatusAsync_WhenPaidWithOnlyAnApprovedAmount_ReportsTheApprovedAmount()
     {
         var bank = new FakeHttpMessageHandler();
-        bank.EnqueueJson("""{"ResponseCode":"00","PaymentID":"b7a1c2d3-0000-4000-8000-000000000001","OrderStatus":2,"Amount":1200.0,"ApprovedAmount":1100.5,"Currency":"051"}""");
+        bank.EnqueueJson("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"ApprovedAmount":1100.5,"Currency":"051"}""");
         var gateway = TestGateway.Create(bank);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);

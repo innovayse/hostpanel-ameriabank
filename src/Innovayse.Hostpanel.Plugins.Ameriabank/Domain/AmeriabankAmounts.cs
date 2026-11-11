@@ -14,9 +14,17 @@ internal static class AmeriabankAmounts
     /// <returns>The amount in major units with two decimals.</returns>
     public static decimal ToMajor(long amountMinor) => amountMinor / MinorPerMajor;
 
-    /// <summary>Converts a gateway amount back to minor units, rounding half away from zero.</summary>
+    /// <summary>Converts a gateway amount back to minor units without rounding: a rounded sum is not the sum the bank took.</summary>
     /// <param name="amountMajor">Amount in major units.</param>
-    /// <returns>The amount in minor units.</returns>
-    public static long ToMinor(decimal amountMajor) =>
-        (long)decimal.Round(amountMajor * MinorPerMajor, 0, MidpointRounding.AwayFromZero);
+    /// <returns>The amount in minor units, or <see langword="null"/> when it has more than two decimals or does not fit a <see cref="long"/>.</returns>
+    public static long? ToMinor(decimal amountMajor)
+    {
+        if (Math.Abs(amountMajor) > long.MaxValue / MinorPerMajor)
+        {
+            return null;
+        }
+
+        var minor = amountMajor * MinorPerMajor;
+        return minor == decimal.Truncate(minor) ? (long)minor : null;
+    }
 }

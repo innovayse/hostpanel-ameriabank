@@ -28,14 +28,11 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "ameriabank";
 
-    /// <summary>The reason logged when the answer names another payment than the one asked about.</summary>
-    private const string PaymentIdDiffers = "the payment id of the answer differs from the requested one";
-
     /// <summary>The reason logged when the answer states no currency this plugin charges in.</summary>
     private const string CurrencyUnknown = "the deposited currency is missing or unknown";
 
-    /// <summary>The reason logged when the answer states no positive deposited or approved amount.</summary>
-    private const string AmountNotPositive = "the deposited amount is missing or not positive";
+    /// <summary>The reason logged when the answer states no positive deposited or approved amount that is exact to the minor unit.</summary>
+    private const string AmountNotPositive = "the deposited amount is missing, not positive or not exact to the minor unit";
 
     /// <summary>The timeout applied to the factory's client when the host registered none of its own.</summary>
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
@@ -135,7 +132,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         switch ((AmeriabankOrderStatusCode)details.OrderStatus.Value)
         {
             case AmeriabankOrderStatusCode.Deposited when details.ResponseCode == AmeriabankResponseCodes.OperationSuccess:
-                return PaidStatus(details, raw, gatewayOrderId);
+                return MapPaidStatus(details, raw, gatewayOrderId);
 
             // Deposited but not "00" contradicts itself; never release goods on it.
             case AmeriabankOrderStatusCode.Deposited:
@@ -202,7 +199,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                 details.ResponseCode);
         }
 
-        var refundedMinor = details.RefundedAmount is { } refunded ? AmeriabankAmounts.ToMinor(refunded) : 0;
+        var refundedMinor = details.RefundedAmount is { } refunded ? AmeriabankAmounts.ToMinor(refunded) ?? 0 : 0;
 
         // The bank reports a total, not a per-refund record: reaching the earlier total plus this amount means it landed.
         if (refundedMinor >= instruction.AlreadyRefundedMinor + instruction.AmountMinor)
@@ -278,48 +275,42 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     }
 
     /// <summary>
-    /// Maps a deposited payment with code "00" to paid, but only when the bank states everything the host checks the
-    /// payment against: the answer is not about another payment than the one asked for (the bank keys the lookup by that
-    /// id, so an answer that names none is taken as the answer for it), the currency is one this plugin charges in and the
-    /// captured amount is positive. The host skips its amount and currency check for a value that is missing, so a gap
-    /// here would settle an invoice for any sum. Anything less is pending with a warning, which credits nothing and keeps
-    /// the payment open for an operator.
+    /// Maps a deposited payment with code "00" to paid, but only when the bank states what the host checks the payment
+    /// against: a currency this plugin charges in and a positive amount that is exact to the minor unit. The host skips
+    /// its amount and currency check for a value that is missing, so a gap here would settle an invoice for any sum.
+    /// Anything less is pending with a warning, which credits nothing and keeps the payment open for an operator.
     /// </summary>
     /// <param name="details">The payment details of a deposited payment.</param>
     /// <param name="raw">The raw status text to report.</param>
-    /// <param name="requestedPaymentId">The payment id the host asked about.</param>
+    /// <param name="paymentId">The payment id the host asked about.</param>
     /// <returns>The paid status, or a pending one when something the host must check is missing.</returns>
-    private GatewayPaymentStatus PaidStatus(AmeriabankPaymentDetails details, string raw, string requestedPaymentId)
+    private GatewayPaymentStatus MapPaidStatus(AmeriabankPaymentDetails details, string raw, string paymentId)
     {
         var currency = AmeriabankCurrencies.ToNumeric(details.Currency);
-        var amountMinor = CapturedAmountMinor(details);
-        string? reason = null;
-        if (details.PaymentId is not null
-            && !string.Equals(details.PaymentId, requestedPaymentId, StringComparison.OrdinalIgnoreCase))
+        if (currency is null)
         {
-            reason = PaymentIdDiffers;
-        }
-        else if (currency is null)
-        {
-            reason = CurrencyUnknown;
-        }
-        else if (amountMinor is not > 0)
-        {
-            reason = AmountNotPositive;
+            return Hold(raw, paymentId, CurrencyUnknown);
         }
 
-        if (reason is not null)
+        var amountMinor = CapturedAmountMinor(details);
+        if (amountMinor is not > 0)
         {
-            _logger.LogWarning("Ameriabank payment {PaymentId} is deposited but is held as pending: {Reason}", requestedPaymentId, reason);
-            return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
+            return Hold(raw, paymentId, AmountNotPositive);
         }
 
         return new GatewayPaymentStatus(
-            GatewayPaymentState.Paid,
-            details.Rrn ?? details.ApprovalCode ?? requestedPaymentId,
-            raw,
-            amountMinor,
-            currency);
+            GatewayPaymentState.Paid, details.Rrn ?? details.ApprovalCode ?? paymentId, raw, amountMinor, currency);
+    }
+
+    /// <summary>Answers pending for a deposited payment that cannot be reported as paid, and logs why.</summary>
+    /// <param name="raw">The raw status text to report.</param>
+    /// <param name="paymentId">The payment id the host asked about.</param>
+    /// <param name="reason">The fixed reason, never text taken from the bank's answer.</param>
+    /// <returns>The pending status.</returns>
+    private GatewayPaymentStatus Hold(string raw, string paymentId, string reason)
+    {
+        _logger.LogWarning("Ameriabank payment {PaymentId} is deposited but is held as pending: {Reason}", paymentId, reason);
+        return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
     }
 
     /// <summary>
