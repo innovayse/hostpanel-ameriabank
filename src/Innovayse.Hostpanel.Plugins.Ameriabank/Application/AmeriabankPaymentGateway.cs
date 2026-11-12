@@ -7,6 +7,7 @@ using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Configuration;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Exceptions;
 using Hostpanel.Sdk.Base;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Http;
 using Hostpanel.Sdk.Plugins.Payment;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -38,14 +39,14 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     private const string AmountNotPositive =
         "the deposited amount is missing, not positive or not exact to the minor unit";
 
-    /// <summary>The timeout applied to the factory's client when the host registered none of its own.</summary>
-    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
-
     /// <summary>Structured logger, also passed through to the API client.</summary>
     private readonly ILogger<AmeriabankPaymentGateway> _logger;
 
     /// <summary>HTTP client used for every gateway call.</summary>
     private readonly HttpClient _http;
+
+    /// <summary>Shared HTTP helper that bounds the calls in time and size and checks the answering host.</summary>
+    private readonly PluginHttp _pluginHttp;
 
     /// <summary>Initializes the gateway; the host builds it through its service provider.</summary>
     /// <param name="configuration">Configuration holding only this plugin's settings.</param>
@@ -55,7 +56,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         IConfiguration configuration,
         ILogger<AmeriabankPaymentGateway> logger,
         IHttpClientFactory httpClientFactory)
-        : this(configuration, logger, CreateHttpClient(httpClientFactory))
+        : this(configuration, logger, httpClientFactory.CreateClient(PluginId), TimeProvider.System)
     {
     }
 
@@ -66,14 +67,17 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <param name="configuration">Configuration holding only this plugin's settings.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="httpClient">HTTP client used for gateway calls.</param>
+    /// <param name="timeProvider">Clock that runs the deadline of every gateway call.</param>
     internal AmeriabankPaymentGateway(
         IConfiguration configuration,
         ILogger<AmeriabankPaymentGateway> logger,
-        HttpClient httpClient)
+        HttpClient httpClient,
+        TimeProvider timeProvider)
         : base(PluginId, configuration, logger)
     {
         _logger = logger;
         _http = httpClient;
+        _pluginHttp = new PluginHttp(timeProvider);
     }
 
     /// <inheritdoc/>
@@ -288,22 +292,6 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         }
     }
 
-    /// <summary>Gets the factory's client and gives it a timeout when the host registered none.</summary>
-    /// <param name="factory">The host's HTTP client factory.</param>
-    /// <returns>The client for this plugin.</returns>
-    private static HttpClient CreateHttpClient(IHttpClientFactory factory)
-    {
-        var client = factory.CreateClient(PluginId);
-
-        // An unregistered name yields a client with the 100 second default, far too long for a checkout thread.
-        if (client.Timeout > RequestTimeout)
-        {
-            client.Timeout = RequestTimeout;
-        }
-
-        return client;
-    }
-
     /// <summary>
     /// Maps a deposited payment with code "00" to paid, but only when the bank states what the host checks the payment
     /// against: a currency this plugin charges in and a positive amount that is exact to the minor unit. The host skips
@@ -375,7 +363,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             Require(AmeriabankConfigKeys.ClientId),
             Require(AmeriabankConfigKeys.Username),
             Require(AmeriabankConfigKeys.Password));
-        return new AmeriabankApiClient(_http, options, _logger);
+        return new AmeriabankApiClient(_http, _pluginHttp, options, _logger);
     }
 
     /// <summary>Reads the test mode switch; an unset switch means test mode, the manifest default.</summary>

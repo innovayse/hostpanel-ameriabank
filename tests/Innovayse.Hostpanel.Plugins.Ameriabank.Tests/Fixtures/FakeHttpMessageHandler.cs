@@ -86,6 +86,10 @@ public sealed class FakeHttpMessageHandler : HttpMessageHandler
             throw new InvalidOperationException("The fake gateway received a request with no answer queued.");
         }
 
-        return _replies.Dequeue().Invoke();
+        var response = _replies.Dequeue().Invoke();
+
+        // A real client reports the request an answer belongs to; the helper checks it, so the fake does too.
+        response.RequestMessage ??= request;
+        return response;
     }
 }

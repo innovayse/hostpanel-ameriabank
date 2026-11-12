@@ -1,4 +1,6 @@
 using System.Net;
+using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Http;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure;
@@ -22,7 +24,8 @@ public class AmeriabankApiClientTests
     {
         var options = new AmeriabankClientOptions(
             AmeriabankEndpoints.TestBaseUrl + "/", "client-1", "api-user", TestGateway.Password);
-        return new AmeriabankApiClient(new HttpClient(bank), options, NullLogger.Instance);
+        return new AmeriabankApiClient(
+            new HttpClient(bank), new PluginHttp(TimeProvider.System), options, NullLogger.Instance);
     }
 
     /// <summary>HTTP 401 means the credentials were rejected: a configuration error, reported as such, with no password in it.</summary>
@@ -66,19 +69,50 @@ public class AmeriabankApiClientTests
         Assert.Equal(AmeriabankFailureKind.Transport, ex.Kind);
     }
 
-    /// <summary>A dropped connection is wrapped, with the original exception kept as the inner one.</summary>
+    /// <summary>
+    /// A dropped connection is a transport failure whose cause is the helper's fault, and the original message, which
+    /// can carry the address, is not repeated.
+    /// </summary>
     [Fact]
-    public async Task GetPaymentDetailsAsync_OnConnectionFailure_ThrowsTransportWithInnerException()
+    public async Task GetPaymentDetailsAsync_OnConnectionFailure_ThrowsTransportWithoutTheOriginalMessage()
     {
         var bank = new FakeHttpMessageHandler();
-        var original = new HttpRequestException("connection reset");
-        bank.EnqueueFailure(original);
+        bank.EnqueueFailure(new HttpRequestException("connection reset by servicestest.ameriabank.am"));
 
         var ex = await Assert.ThrowsAsync<AmeriabankApiException>(
             () => CreateClient(bank).GetPaymentDetailsAsync(PaymentId, CancellationToken.None));
 
         Assert.Equal(AmeriabankFailureKind.Transport, ex.Kind);
-        Assert.Same(original, ex.InnerException);
+        var fault = Assert.IsType<PluginHttpException>(ex.InnerException);
+        Assert.Equal(PluginHttpFault.Transport, fault.Fault);
+        Assert.DoesNotContain("servicestest", ex.Message);
+    }
+
+    /// <summary>An answer larger than the limit is refused as a transport failure, without reading it.</summary>
+    [Fact]
+    public async Task GetPaymentDetailsAsync_OnAnOversizedAnswer_ThrowsTransport()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueText(new string('x', (1024 * 1024) + 1), HttpStatusCode.OK);
+
+        var ex = await Assert.ThrowsAsync<AmeriabankApiException>(
+            () => CreateClient(bank).GetPaymentDetailsAsync(PaymentId, CancellationToken.None));
+
+        Assert.Equal(AmeriabankFailureKind.Transport, ex.Kind);
+        var fault = Assert.IsType<PluginHttpException>(ex.InnerException);
+        Assert.Equal(PluginHttpFault.TooLarge, fault.Fault);
+    }
+
+    /// <summary>
+    /// The client the host gives a plugin returns a redirect answer as it is: the contract the redirect refusal of
+    /// this plugin relies on.
+    /// </summary>
+    /// <returns>A task that completes when the contract check passed.</returns>
+    [Fact]
+    public Task HostClient_DoesNotFollowARedirect()
+    {
+        return PluginHttpContract.AssertRedirectIsNotFollowedAsync(
+            () => new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }));
     }
 
     /// <summary>The HTTP client's own timeout is a transport failure, not a cancellation by the caller.</summary>
@@ -153,7 +187,8 @@ public class AmeriabankApiClientTests
         bank.EnqueueJson("""{"PaymentID":null,"ResponseCode":20,"ResponseMessage":"Duplicate order secret-detail"}""");
         var logger = new RecordingLogger();
         var options = new AmeriabankClientOptions(AmeriabankEndpoints.TestBaseUrl, "client-1", "api-user", TestGateway.Password);
-        var client = new AmeriabankApiClient(new HttpClient(bank), options, logger);
+        var client = new AmeriabankApiClient(
+            new HttpClient(bank), new PluginHttp(TimeProvider.System), options, logger);
 
         await Assert.ThrowsAsync<AmeriabankApiException>(
             () => client.InitPaymentAsync(
