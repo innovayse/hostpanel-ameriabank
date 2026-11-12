@@ -74,8 +74,8 @@ public class AmeriabankPaymentGatewayRefundTests
         $$"""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1000.00,"RefundedAmount":{{refunded}}}""";
 
     /// <summary>
-    /// A refunded total that is present but not an exact amount (a fraction of a luma, or too large) cannot be compared with
-    /// the refund: the call throws a transport failure with a fixed text and no refund request is sent.
+    /// A refunded total that is present but not an exact amount (a fraction of a luma, or too large) cannot be compared
+    /// with the refund: the call throws a transport failure with a fixed text and no refund request is sent.
     /// </summary>
     /// <param name="refunded">The refunded total in major units, as the bank wrote it.</param>
     /// <returns>A task that completes when the assertions have run.</returns>
@@ -97,7 +97,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.EndsWith("api/VPOS/GetPaymentDetails", request.Uri.ToString());
     }
 
-    /// <summary>A first partial refund reads the status, then sends the amount in major units and answers the payment id.</summary>
+    /// <summary>
+    /// A first partial refund reads the status, then sends the amount in major units and answers the payment id.
+    /// </summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_FirstPartial_IsSent()
     {
@@ -106,7 +108,8 @@ public class AmeriabankPaymentGatewayRefundTests
         bank.EnqueueJson(Approved);
         IPaymentPlugin gateway = TestGateway.Create(bank);
 
-        var reference = await gateway.RefundAsync(new RefundInstruction(PaymentId, 50000, "refund-1", 0), CancellationToken.None);
+        var reference = await gateway.RefundAsync(
+            new RefundInstruction(PaymentId, 50000, "refund-1", 0), CancellationToken.None);
 
         Assert.Equal(PaymentId, reference);
         Assert.Equal(2, bank.Requests.Count);
@@ -115,7 +118,10 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.Equal(500.00m, bank.Requests[1].Json.GetProperty("Amount").GetDecimal());
     }
 
-    /// <summary>A second partial refund smaller than the first is sent: the bank's total is below the earlier total plus this amount.</summary>
+    /// <summary>
+    /// A second partial refund smaller than the first is sent: the bank's total is below the earlier total plus this
+    /// amount.
+    /// </summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_SecondSmallerPartial_IsSent()
     {
@@ -130,7 +136,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.Equal(100.00m, bank.Requests[1].Json.GetProperty("Amount").GetDecimal());
     }
 
-    /// <summary>A retry whose refund the bank already applied is skipped and answers the payment id; nothing is refunded twice.</summary>
+    /// <summary>
+    /// A retry whose refund the bank already applied is skipped and answers the payment id; nothing is refunded twice.
+    /// </summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_Retry_IsSkipped()
     {
@@ -138,7 +146,8 @@ public class AmeriabankPaymentGatewayRefundTests
         bank.EnqueueJson(Details("600.00"));
         var gateway = TestGateway.Create(bank);
 
-        var reference = await gateway.RefundAsync(new RefundInstruction(PaymentId, 10000, "refund-2", 50000), CancellationToken.None);
+        var reference = await gateway.RefundAsync(
+            new RefundInstruction(PaymentId, 10000, "refund-2", 50000), CancellationToken.None);
 
         Assert.Equal(PaymentId, reference);
         var request = Assert.Single(bank.Requests);
@@ -159,7 +168,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.Equal(2, bank.Requests.Count);
     }
 
-    /// <summary>When the status cannot be read the refund is not sent blind, for a refused question and for a lost connection.</summary>
+    /// <summary>
+    /// When the status cannot be read the refund is not sent blind, for a refused question and for a lost connection.
+    /// </summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_WhenStatusCannotBeRead_ThrowsWithoutRefunding()
     {
@@ -169,9 +180,11 @@ public class AmeriabankPaymentGatewayRefundTests
         down.EnqueueFailure(new HttpRequestException("down"));
 
         var first = await Assert.ThrowsAsync<AmeriabankApiException>(
-            () => TestGateway.Create(refused).RefundAsync(new RefundInstruction(PaymentId, 100, "refund-1", 0), CancellationToken.None));
+            () => TestGateway.Create(refused).RefundAsync(
+                new RefundInstruction(PaymentId, 100, "refund-1", 0), CancellationToken.None));
         await Assert.ThrowsAsync<AmeriabankApiException>(
-            () => TestGateway.Create(down).RefundAsync(new RefundInstruction(PaymentId, 100, "refund-1", 0), CancellationToken.None));
+            () => TestGateway.Create(down).RefundAsync(
+                new RefundInstruction(PaymentId, 100, "refund-1", 0), CancellationToken.None));
 
         Assert.Equal("31", first.GatewayCode);
         Assert.DoesNotContain("secret-detail", first.Message);
@@ -193,7 +206,10 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.All(bank.Requests, request => Assert.DoesNotContain("refund-unique-77", request.Body));
     }
 
-    /// <summary>A refund instruction with no amount or a negative earlier total is refused before the bank is asked, and a null one is refused too.</summary>
+    /// <summary>
+    /// A refund instruction with no amount or a negative earlier total is refused before the bank is asked, and a null
+    /// one is refused too.
+    /// </summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_RefusesBadInput()
     {
@@ -216,7 +232,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.IsAssignableFrom<IPaymentCancelPlugin>(TestGateway.Create(new FakeHttpMessageHandler()));
     }
 
-    /// <summary>A cancel sends the payment id and the credentials to <c>CancelPayment</c> and answers Cancelled.</summary>
+    /// <summary>
+    /// A cancel sends the payment id and the credentials to <c>CancelPayment</c> and answers Cancelled.
+    /// </summary>
     [Fact]
     public async Task CancelPaymentAsync_SendsCancelPaymentAndAnswersCancelled()
     {
@@ -233,7 +251,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.Equal(PaymentId, result.GatewayReference);
     }
 
-    /// <summary>A refused cancel for a payment the bank shows as reversed is the idempotent AlreadyCancelled, not a failure.</summary>
+    /// <summary>
+    /// A refused cancel for a payment the bank shows as reversed is the idempotent AlreadyCancelled, not a failure.
+    /// </summary>
     [Fact]
     public async Task CancelPaymentAsync_WhenTheBankRefusesAReversedPayment_AnswersAlreadyCancelled()
     {
@@ -249,7 +269,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.EndsWith("api/VPOS/GetPaymentDetails", bank.Requests[1].Uri.ToString());
     }
 
-    /// <summary>A refused cancel for a payment that is already settled is a NotCancellable result, not an exception.</summary>
+    /// <summary>
+    /// A refused cancel for a payment that is already settled is a NotCancellable result, not an exception.
+    /// </summary>
     /// <param name="orderStatus">The status the bank reports for the payment.</param>
     [Theory]
     [InlineData(2)]
@@ -268,7 +290,9 @@ public class AmeriabankPaymentGatewayRefundTests
         Assert.Null(result.GatewayReference);
     }
 
-    /// <summary>A refusal for a payment that is still open is unexplained, so the original refusal is rethrown with its code.</summary>
+    /// <summary>
+    /// A refusal for a payment that is still open is unexplained, so the original refusal is rethrown with its code.
+    /// </summary>
     [Fact]
     public async Task CancelPaymentAsync_WhenTheRefusalIsUnexplained_Throws()
     {

@@ -31,8 +31,12 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <summary>The reason logged when the answer states no currency this plugin charges in.</summary>
     private const string CurrencyUnknown = "the deposited currency is missing or unknown";
 
-    /// <summary>The reason logged when the answer states no positive deposited or approved amount that is exact to the minor unit.</summary>
-    private const string AmountNotPositive = "the deposited amount is missing, not positive or not exact to the minor unit";
+    /// <summary>
+    /// The reason logged when the answer states no positive deposited or approved amount that is exact to the minor
+    /// unit.
+    /// </summary>
+    private const string AmountNotPositive =
+        "the deposited amount is missing, not positive or not exact to the minor unit";
 
     /// <summary>The timeout applied to the factory's client when the host registered none of its own.</summary>
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
@@ -106,9 +110,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     public async Task<GatewayPaymentStatus> GetStatusAsync(string gatewayOrderId, CancellationToken ct)
     {
         var details = await CreateClient().GetPaymentDetailsAsync(gatewayOrderId, ct);
-        var raw = string.Create(
-            CultureInfo.InvariantCulture,
-            $"orderStatus:{details.OrderStatus?.ToString(CultureInfo.InvariantCulture) ?? "none"};responseCode:{details.ResponseCode ?? "none"}");
+        var orderStatus = details.OrderStatus?.ToString(CultureInfo.InvariantCulture) ?? "none";
+        var raw = $"orderStatus:{orderStatus};responseCode:{details.ResponseCode ?? "none"}";
 
         if (details.OrderStatus is null)
         {
@@ -131,7 +134,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
 
         switch ((AmeriabankOrderStatusCode)details.OrderStatus.Value)
         {
-            case AmeriabankOrderStatusCode.Deposited when details.ResponseCode == AmeriabankResponseCodes.OperationSuccess:
+            case AmeriabankOrderStatusCode.Deposited
+                when details.ResponseCode == AmeriabankResponseCodes.OperationSuccess:
                 return MapPaidStatus(details, raw, gatewayOrderId);
 
             // Deposited but not "00" contradicts itself; never release goods on it.
@@ -167,22 +171,28 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// payment id and an amount: the bank offers no idempotency key, so <see cref="RefundInstruction.RefundId"/> cannot
     /// be passed on. Instead <c>GetPaymentDetails</c> is read first, and the refund counts as already done when the
     /// refunded total it reports is at least <see cref="RefundInstruction.AlreadyRefundedMinor"/> plus
-    /// <see cref="RefundInstruction.AmountMinor"/>: the payment id is answered and nothing is sent. Otherwise the refund
-    /// is sent, so a second, smaller partial refund is told apart from a retry. An answer without a
+    /// <see cref="RefundInstruction.AmountMinor"/>: the payment id is answered and nothing is sent. Otherwise the
+    /// refund is sent, so a second, smaller partial refund is told apart from a retry. An answer without a
     /// <c>RefundedAmount</c> counts as nothing refunded; the bank refusing a refund beyond what is still refundable is
-    /// then the only protection. A <c>RefundedAmount</c> that is present but not an exact amount (more than two decimals,
-    /// or too large) cannot be compared, so it throws and nothing is sent. A status that cannot be read throws and
-    /// nothing is refunded.
+    /// then the only protection. A <c>RefundedAmount</c> that is present but not an exact amount (more than two
+    /// decimals, or too large) cannot be compared, so it throws and nothing is sent. A status that cannot be read
+    /// throws and nothing is refunded.
     /// </summary>
-    /// <param name="instruction">The payment id, the amount in minor units, the host's refund id and what was refunded before.</param>
+    /// <param name="instruction">
+    /// The payment id, the amount in minor units, the host's refund id and what was refunded before.
+    /// </param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The payment id, the one reference the bank's answer allows; the same on a repeat.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="instruction"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The amount is zero or negative, or the already refunded amount is negative.</exception>
-    /// <exception cref="OverflowException">The already refunded amount plus the amount does not fit a <see cref="long"/>; nothing is sent.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// The amount is zero or negative, or the already refunded amount is negative.
+    /// </exception>
+    /// <exception cref="OverflowException">
+    /// The already refunded amount plus the amount does not fit a <see cref="long"/>; nothing is sent.
+    /// </exception>
     /// <exception cref="AmeriabankApiException">
-    /// The status could not be read, its <c>RefundedAmount</c> is present but not an exact amount, or the bank refused the
-    /// refund or the call failed.
+    /// The status could not be read, its <c>RefundedAmount</c> is present but not an exact amount, or the bank refused
+    /// the refund or the call failed.
     /// </exception>
     public async Task<string> RefundAsync(RefundInstruction instruction, CancellationToken ct)
     {
@@ -205,8 +215,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                 details.ResponseCode);
         }
 
-        // An absent total means nothing was refunded. A total that is present but not an exact amount cannot be compared
-        // with the refund, so the refund is not sent: it might have landed already.
+        // An absent total means nothing was refunded. A total that is present but not an exact amount cannot be
+        // compared with the refund, so the refund is not sent: it might have landed already.
         long refundedMinor = 0;
         if (details.RefundedAmount is { } refunded)
         {
@@ -216,11 +226,13 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                     $"{AmeriabankEndpoints.GetPaymentDetails}: the refunded total is not an exact amount.");
         }
 
-        // The bank reports a total, not a per-refund record: reaching the earlier total plus this amount means it landed.
+        // The bank reports a total, not a per-refund record: reaching the earlier total plus this amount means it
+        // landed.
         if (refundedMinor >= checked(instruction.AlreadyRefundedMinor + instruction.AmountMinor))
         {
             _logger.LogInformation(
-                "Ameriabank refund {RefundId} for gateway payment {PaymentId} skipped: {RefundedMinor} refunded covers {AlreadyRefundedMinor} before plus {AmountMinor}",
+                "Ameriabank refund {RefundId} for gateway payment {PaymentId} skipped: {RefundedMinor} refunded covers "
+                + "{AlreadyRefundedMinor} before plus {AmountMinor}",
                 instruction.RefundId,
                 instruction.GatewayOrderId,
                 refundedMinor,
@@ -230,7 +242,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         }
 
         // RefundPayment answers only a response code, so the payment id is the one usable reference.
-        await client.RefundPaymentAsync(instruction.GatewayOrderId, AmeriabankAmounts.ToMajor(instruction.AmountMinor), ct);
+        await client.RefundPaymentAsync(
+            instruction.GatewayOrderId, AmeriabankAmounts.ToMajor(instruction.AmountMinor), ct);
         return instruction.GatewayOrderId;
     }
 
@@ -258,7 +271,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         catch (AmeriabankApiException refusal) when (refusal.Kind == AmeriabankFailureKind.Gateway)
         {
             var details = await client.GetPaymentDetailsAsync(gatewayOrderId, ct);
-            switch (details.OrderStatus is { } status ? (AmeriabankOrderStatusCode)status : (AmeriabankOrderStatusCode?)null)
+            switch (details.OrderStatus is { } status
+                ? (AmeriabankOrderStatusCode)status
+                : (AmeriabankOrderStatusCode?)null)
             {
                 case AmeriabankOrderStatusCode.Reversed:
                     return new PaymentCancelResult(PaymentCancelOutcome.AlreadyCancelled, gatewayOrderId);
@@ -324,7 +339,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <returns>The pending status.</returns>
     private GatewayPaymentStatus Hold(string raw, string paymentId, string reason)
     {
-        _logger.LogWarning("Ameriabank payment {PaymentId} is deposited but is held as pending: {Reason}", paymentId, reason);
+        _logger.LogWarning(
+            "Ameriabank payment {PaymentId} is deposited but is held as pending: {Reason}", paymentId, reason);
         return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
     }
 
@@ -333,7 +349,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// refuses a paid status whose amount differs from the invoice.
     /// </summary>
     /// <param name="details">The payment details.</param>
-    /// <returns>The amount in minor units, or <see langword="null"/> when the bank reported no deposited or approved amount.</returns>
+    /// <returns>
+    /// The amount in minor units, or <see langword="null"/> when the bank reported no deposited or approved amount.
+    /// </returns>
     private static long? CapturedAmountMinor(AmeriabankPaymentDetails details)
     {
         // The registered amount is deliberately not a fallback: it is what we asked for, not what the bank took, and
@@ -379,7 +397,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
 
     /// <summary>Gets the configured ISO 4217 numeric currency code, defaulting to AMD (051).</summary>
     /// <returns>The numeric currency code.</returns>
-    /// <exception cref="InvalidOperationException">The configured currency is not one the terminal supports.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The configured currency is not one the terminal supports.
+    /// </exception>
     private string Currency()
     {
         var configured = GetConfig(AmeriabankConfigKeys.Currency);

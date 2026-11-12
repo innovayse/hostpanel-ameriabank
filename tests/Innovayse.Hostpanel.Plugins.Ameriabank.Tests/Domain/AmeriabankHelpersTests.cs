@@ -5,7 +5,9 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Tests.Domain;
 /// <summary>Tests for the small pure helpers: order ids, amounts, currencies and languages.</summary>
 public class AmeriabankHelpersTests
 {
-    /// <summary>The host's order number joins the invoice id and the ten digit second into one number, in order.</summary>
+    /// <summary>
+    /// The host's order number joins the invoice id and the ten digit second into one number, in order.
+    /// </summary>
     /// <param name="orderNumber">The host's order number.</param>
     /// <param name="expected">The numeric order id.</param>
     [Theory]
@@ -48,7 +50,9 @@ public class AmeriabankHelpersTests
                 var orderNumber = $"INV{invoice}-{second:D10}";
                 var id = AmeriabankOrderIds.FromOrderNumber(orderNumber);
 
-                Assert.True(seen.TryAdd(id, orderNumber), $"{orderNumber} and {seen.GetValueOrDefault(id)} share the id {id}.");
+                Assert.True(
+                    seen.TryAdd(id, orderNumber),
+                    $"{orderNumber} and {seen.GetValueOrDefault(id)} share the id {id}.");
             }
         }
 
@@ -126,7 +130,9 @@ public class AmeriabankHelpersTests
         Assert.Equal(120000L, AmeriabankAmounts.ToMinor(1200.00m));
     }
 
-    /// <summary>A gateway amount with more than two decimals, or too large for a long, is unknown and never rounded.</summary>
+    /// <summary>
+    /// A gateway amount with more than two decimals, or too large for a long, is unknown and never rounded.
+    /// </summary>
     /// <param name="major">The amount in major units.</param>
     [Theory]
     [InlineData("10.505")]
