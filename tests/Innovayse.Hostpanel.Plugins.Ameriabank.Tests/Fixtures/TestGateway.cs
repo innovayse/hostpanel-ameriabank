@@ -41,6 +41,7 @@ internal static class TestGateway
         return new AmeriabankPaymentGateway(
             BuildConfig(overrides),
             log is null ? NullLogger<AmeriabankPaymentGateway>.Instance : new TypedLogger(log),
-            new HttpClient(handler));
+            new HttpClient(handler),
+            TimeProvider.System);
     }
 }

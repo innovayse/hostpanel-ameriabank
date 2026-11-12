@@ -3,11 +3,18 @@
 All notable changes to this plugin are documented in this file. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-## [Unreleased]
+## [1.0.4] - 2026-11-12
 
 ### Changed
 
+- Built against `Hostpanel.Sdk` 3.7.0.
+- Every call to the bank goes through the SDK's `PluginHttp`: it runs under a 30 second deadline, reads the answer bounded to 1 MiB, and checks that the answer came from the host the request was sent to. A refused or dropped connection, a timeout, an oversized answer and an answer from another host are all reported as a transport failure, mapped in one place. The hand written connection fault wrapping, deadline handling and final address check are removed, and the redirect answer is still refused.
+- The gateway no longer clamps the timeout of the factory's HTTP client, because the deadline of the call replaces it.
 - Long lines in the gateway, the amount helper and their tests are wrapped to 120 characters, and long one line summaries are block XML docs.
+
+### Tests
+
+- `PluginHttpContract.AssertRedirectIsNotFollowedAsync` runs against the client the host gives a plugin. Tests for an oversized answer and for a dropped connection are added.
 
 ## [1.0.3] - 2026-11-12
 
