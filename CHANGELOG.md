@@ -5,6 +5,12 @@ All notable changes to this plugin are documented in this file. The format is ba
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+## [1.0.3] - 2026-11-12
+
+### Fixed
+
+- A deposited payment is reported as paid only when the bank states a positive deposited or approved amount in a currency the plugin charges in. An amount finer than a luma is no longer rounded, it is unknown. Otherwise the payment stays pending and a warning is logged, so the host never settles an invoice on an amount or currency it cannot check.
+
 ## [1.0.2] - 2026-11-11
 
 ### Added

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "ameriabank",
   "name": "Ameriabank vPOS",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "Innovayse",
   "description": "Card payments through the Ameriabank vPOS hosted payment page.",
   "type": "Payment",

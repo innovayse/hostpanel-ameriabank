@@ -37,7 +37,7 @@ internal static class AmeriabankFields
     /// <summary>Request: the optional merchant data the bank hands back with the payment details.</summary>
     public const string Opaque = "Opaque";
 
-    /// <summary>Request and answer: the gateway's payment id.</summary>
+    /// <summary>Request and the <c>InitPayment</c> answer: the gateway's payment id.</summary>
     public const string PaymentId = "PaymentID";
 
     /// <summary>Answer: the outcome code of the operation.</summary>

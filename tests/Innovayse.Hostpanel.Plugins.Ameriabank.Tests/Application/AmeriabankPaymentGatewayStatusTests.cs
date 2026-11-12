@@ -106,20 +106,49 @@ public class AmeriabankPaymentGatewayStatusTests
     }
 
     /// <summary>
-    /// A paid payment whose answer holds only the registered amount, with nothing deposited or approved, reports no
-    /// amount: the registered figure is what was asked for, not what the bank took.
+    /// A deposited payment whose answer states no positive deposited or approved amount (a registered amount alone does not
+    /// count, or one finer than a luma) or no currency the plugin charges in is held as pending with a warning, never paid:
+    /// the registered figure is what was asked for, not what the bank took, and the host skips its checks for a missing value.
     /// </summary>
-    [Fact]
-    public async Task GetStatusAsync_WhenPaidWithoutDepositedOrApprovedAmount_ReportsNoAmount()
+    /// <param name="body">The details answer.</param>
+    /// <param name="reason">A part of the reason the warning gives.</param>
+    [Theory]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""", "deposited currency")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""", "deposited currency")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""", "deposited amount")]
+    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"Currency":"051"}""", "deposited amount")]
+    public async Task GetStatusAsync_WhenDepositedWithoutWhatTheHostChecks_IsPending(string body, string reason)
     {
         var bank = new FakeHttpMessageHandler();
-        bank.EnqueueJson("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""");
-        var gateway = TestGateway.Create(bank);
+        bank.EnqueueJson(body);
+        var log = new RecordingLogger();
+        var gateway = TestGateway.Create(bank, log: log);
+
+        var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
+
+        Assert.Equal(GatewayPaymentState.Pending, status.State);
+        Assert.Null(status.TransactionId);
+        Assert.Null(status.AmountMinor);
+        Assert.Null(status.Currency);
+        Assert.Single(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal) && message.Contains(reason, StringComparison.Ordinal));
+    }
+
+    /// <summary>A valid deposited payment is paid and logs no warning.</summary>
+    [Fact]
+    public async Task GetStatusAsync_WhenDepositedWithAmountAndCurrency_LogsNoWarning()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(Details("2"));
+        var log = new RecordingLogger();
+        var gateway = TestGateway.Create(bank, log: log);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
 
         Assert.Equal(GatewayPaymentState.Paid, status.State);
-        Assert.Null(status.AmountMinor);
+        Assert.DoesNotContain(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal));
     }
 
     /// <summary>With no deposited amount the approved one is reported.</summary>

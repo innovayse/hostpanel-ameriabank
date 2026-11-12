@@ -73,6 +73,30 @@ public class AmeriabankPaymentGatewayRefundTests
     private static string Details(string refunded) =>
         $$"""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1000.00,"RefundedAmount":{{refunded}}}""";
 
+    /// <summary>
+    /// A refunded total that is present but not an exact amount (a fraction of a luma, or too large) cannot be compared with
+    /// the refund: the call throws a transport failure with a fixed text and no refund request is sent.
+    /// </summary>
+    /// <param name="refunded">The refunded total in major units, as the bank wrote it.</param>
+    /// <returns>A task that completes when the assertions have run.</returns>
+    [Theory]
+    [InlineData("10.505")]
+    [InlineData("99999999999999999999")]
+    public async Task RefundAsync_WithAnUnreadableRefundedTotal_ThrowsAndSendsNothing(string refunded)
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(Details(refunded));
+        IPaymentPlugin gateway = TestGateway.Create(bank);
+
+        var ex = await Assert.ThrowsAsync<AmeriabankApiException>(
+            () => gateway.RefundAsync(new RefundInstruction(PaymentId, 50000, "refund-1", 0), CancellationToken.None));
+
+        Assert.Equal(AmeriabankFailureKind.Transport, ex.Kind);
+        Assert.DoesNotContain(refunded, ex.Message, StringComparison.Ordinal);
+        var request = Assert.Single(bank.Requests);
+        Assert.EndsWith("api/VPOS/GetPaymentDetails", request.Uri.ToString());
+    }
+
     /// <summary>A first partial refund reads the status, then sends the amount in major units and answers the payment id.</summary>
     [Fact]
     public async Task RefundAsync_WithInstruction_FirstPartial_IsSent()
