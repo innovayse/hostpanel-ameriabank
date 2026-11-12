@@ -17,10 +17,16 @@ public class AmeriabankPaymentGatewayStatusTests
     /// <returns>The JSON body.</returns>
     private static string Details(string orderStatus, string responseCode = "00")
     {
-        return $$"""{"ResponseCode":"{{responseCode}}","OrderStatus":"{{orderStatus}}","PaymentState":"x","Amount":1200.0,"ApprovedAmount":1200.0,"DepositedAmount":1200.0,"Currency":"051","rrn":"123456789012","ApprovalCode":"A1B2C3"}""";
+        return $$"""
+            {"ResponseCode":"{{responseCode}}","OrderStatus":"{{orderStatus}}","PaymentState":"x","Amount":1200.0,
+            "ApprovedAmount":1200.0,"DepositedAmount":1200.0,"Currency":"051","rrn":"123456789012",
+            "ApprovalCode":"A1B2C3"}
+            """;
     }
 
-    /// <summary>A deposited payment with code 00 is paid, with the transaction reference, amount and numeric currency.</summary>
+    /// <summary>
+    /// A deposited payment with code 00 is paid, with the transaction reference, amount and numeric currency.
+    /// </summary>
     [Fact]
     public async Task GetStatusAsync_WhenDeposited_IsPaidWithAmountAndCurrency()
     {
@@ -92,7 +98,9 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Null(status.TransactionId);
     }
 
-    /// <summary>"Deposited" with a response code other than 00 contradicts itself and must never release the order.</summary>
+    /// <summary>
+    /// "Deposited" with a response code other than 00 contradicts itself and must never release the order.
+    /// </summary>
     [Fact]
     public async Task GetStatusAsync_WhenDepositedWithAFailureCode_IsNotPaid()
     {
@@ -106,19 +114,31 @@ public class AmeriabankPaymentGatewayStatusTests
     }
 
     /// <summary>
-    /// A deposited payment whose answer states no positive deposited or approved amount (a registered amount alone does not
-    /// count, or one finer than a luma) or no currency the plugin charges in is held as pending with a warning, never paid:
-    /// the registered figure is what was asked for, not what the bank took, and the host skips its checks for a missing value.
+    /// A deposited payment whose answer states no positive deposited or approved amount (a registered amount alone does
+    /// not count, or one finer than a luma) or no currency the plugin charges in is held as pending with a warning,
+    /// never paid: the registered figure is what was asked for, not what the bank took, and the host skips its checks
+    /// for a missing value.
     /// </summary>
     /// <param name="body">The details answer.</param>
     /// <param name="reason">A part of the reason the warning gives.</param>
     [Theory]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
+    [InlineData(
+        """
+        {"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"DepositedAmount":0,"ApprovedAmount":0,
+        "Currency":"051","rrn":"123456789012"}
+        """,
+        "deposited amount")]
     [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Currency":"051","rrn":"123456789012"}""", "deposited amount")]
     [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":-5,"Currency":"051"}""", "deposited amount")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""", "deposited currency")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""", "deposited currency")]
-    [InlineData("""{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""", "deposited amount")]
+    [InlineData(
+        """{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"rrn":"123456789012"}""",
+        "deposited currency")]
+    [InlineData(
+        """{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":1200.0,"Currency":"XXX"}""",
+        "deposited currency")]
+    [InlineData(
+        """{"ResponseCode":"00","OrderStatus":2,"DepositedAmount":10.505,"Currency":"051"}""",
+        "deposited amount")]
     [InlineData("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"Currency":"051"}""", "deposited amount")]
     public async Task GetStatusAsync_WhenDepositedWithoutWhatTheHostChecks_IsPending(string body, string reason)
     {
@@ -133,7 +153,10 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Null(status.TransactionId);
         Assert.Null(status.AmountMinor);
         Assert.Null(status.Currency);
-        Assert.Single(log.Messages, message => message.Contains("held as pending", StringComparison.Ordinal) && message.Contains(reason, StringComparison.Ordinal));
+        Assert.Single(
+            log.Messages,
+            message => message.Contains("held as pending", StringComparison.Ordinal)
+                && message.Contains(reason, StringComparison.Ordinal));
     }
 
     /// <summary>A valid deposited payment is paid and logs no warning.</summary>
@@ -156,7 +179,8 @@ public class AmeriabankPaymentGatewayStatusTests
     public async Task GetStatusAsync_WhenPaidWithOnlyAnApprovedAmount_ReportsTheApprovedAmount()
     {
         var bank = new FakeHttpMessageHandler();
-        bank.EnqueueJson("""{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"ApprovedAmount":1100.5,"Currency":"051"}""");
+        bank.EnqueueJson(
+            """{"ResponseCode":"00","OrderStatus":2,"Amount":1200.0,"ApprovedAmount":1100.5,"Currency":"051"}""");
         var gateway = TestGateway.Create(bank);
 
         var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
@@ -177,7 +201,10 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Equal(GatewayPaymentState.Pending, status.State);
     }
 
-    /// <summary>An answer with no status and an error code is the bank refusing the question, which is thrown, not read as unpaid.</summary>
+    /// <summary>
+    /// An answer with no status and an error code is the bank refusing the question, which is thrown, not read as
+    /// unpaid.
+    /// </summary>
     [Fact]
     public async Task GetStatusAsync_WithNoStatusAndErrorCode_Throws()
     {

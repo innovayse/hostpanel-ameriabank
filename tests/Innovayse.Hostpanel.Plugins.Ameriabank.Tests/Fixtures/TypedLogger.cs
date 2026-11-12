@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging;
 
 namespace Innovayse.Hostpanel.Plugins.Ameriabank.Tests.Fixtures;
 
-/// <summary>Presents a <see cref="RecordingLogger"/> as the typed logger the gateway asks for, so its lines land in one list.</summary>
+/// <summary>
+/// Presents a <see cref="RecordingLogger"/> as the typed logger the gateway asks for, so its lines land in one list.
+/// </summary>
 internal sealed class TypedLogger : ILogger<AmeriabankPaymentGateway>
 {
     /// <summary>The logger every call is forwarded to.</summary>
@@ -30,7 +32,12 @@ internal sealed class TypedLogger : ILogger<AmeriabankPaymentGateway>
     }
 
     /// <inheritdoc/>
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter)
     {
         _inner.Log(logLevel, eventId, state, exception, formatter);
     }

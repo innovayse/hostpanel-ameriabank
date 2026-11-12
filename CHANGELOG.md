@@ -5,6 +5,10 @@ All notable changes to this plugin are documented in this file. The format is ba
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
+### Changed
+
+- Long lines in the gateway, the amount helper and their tests are wrapped to 120 characters, and long one line summaries are block XML docs.
+
 ## [1.0.3] - 2026-11-12
 
 ### Fixed
