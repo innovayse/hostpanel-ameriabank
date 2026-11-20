@@ -14,6 +14,10 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 /// The total already refunded, in major units (<c>RefundedAmount</c>); <see langword="null"/> when the answer carries
 /// none, which the refund rule reads as nothing refunded.
 /// </param>
+/// <param name="CardNumber">The masked card number the payment was made with.</param>
+/// <param name="ExpDate">The card expiry as the bank wrote it.</param>
+/// <param name="CardHolderId">The <c>CardHolderID</c> the card was bound under; null when no binding was requested.</param>
+/// <param name="BindingId">The bank's id of the binding the payment created or used; null when there is none.</param>
 internal sealed record AmeriabankPaymentDetails(
     string? ResponseCode,
     int? OrderStatus,
@@ -24,4 +28,8 @@ internal sealed record AmeriabankPaymentDetails(
     string? Currency,
     string? Rrn,
     string? ApprovalCode,
-    decimal? RefundedAmount = null);
+    decimal? RefundedAmount = null,
+    string? CardNumber = null,
+    string? ExpDate = null,
+    string? CardHolderId = null,
+    string? BindingId = null);

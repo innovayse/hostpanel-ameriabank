@@ -1,4 +1,7 @@
+using System.Buffers.Binary;
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 
@@ -32,6 +35,9 @@ internal static class AmeriabankOrderIds
 
     /// <summary>The most digits an invoice id may have, so the joined number stays within 18 digits and fits a signed 64-bit integer.</summary>
     public const int MaxInvoiceDigits = 8;
+
+    /// <summary>The modulus that keeps an id derived from an idempotency key within 18 digits, like the ids of <see cref="FromOrderNumber"/>.</summary>
+    private const ulong IdempotencyModulus = 1_000_000_000_000_000_000;
 
     /// <summary>Derives the numeric order id.</summary>
     /// <param name="orderNumber">The host's order number, <c>INV&lt;invoiceId&gt;-&lt;ten digit second&gt;</c>.</param>
@@ -69,5 +75,24 @@ internal static class AmeriabankOrderIds
         }
 
         return long.Parse(invoice + seconds, NumberStyles.None, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Derives the numeric order id of a charge made with a stored card. The same key always gives the same id, so the
+    /// bank's order id is the idempotency record: <c>GetPaymentId</c> answers whether the key ever charged.
+    /// </summary>
+    /// <remarks>
+    /// The id is the first eight bytes of the SHA-256 of the key, reduced to 18 digits and moved above zero. Two keys
+    /// sharing an id is possible in principle (about one in 10^18 per pair); the bank then refuses the second order as
+    /// a duplicate, so it can never charge twice.
+    /// </remarks>
+    /// <param name="idempotencyKey">The host's idempotency key, opaque ASCII of at most 64 characters.</param>
+    /// <returns>A positive number of at most 18 digits plus one.</returns>
+    /// <exception cref="ArgumentException">The key is blank.</exception>
+    public static long FromIdempotencyKey(string idempotencyKey)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(idempotencyKey);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(idempotencyKey));
+        return (long)(BinaryPrimitives.ReadUInt64BigEndian(hash) % IdempotencyModulus) + 1;
     }
 }

@@ -7,5 +7,14 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 /// <param name="BackUrl">Absolute address the payer returns to.</param>
 /// <param name="Description">Optional description, already sanitised.</param>
 /// <param name="Opaque">Optional merchant data the bank hands back with the payment details.</param>
+/// <param name="CardHolderId">
+/// The <c>CardHolderID</c> to bind the payer's card under; null for a payment that does not save the card.
+/// </param>
 internal sealed record AmeriabankInitRequest(
-    long OrderId, decimal Amount, string Currency, string BackUrl, string? Description, string? Opaque);
+    long OrderId,
+    decimal Amount,
+    string Currency,
+    string BackUrl,
+    string? Description,
+    string? Opaque,
+    string? CardHolderId = null);

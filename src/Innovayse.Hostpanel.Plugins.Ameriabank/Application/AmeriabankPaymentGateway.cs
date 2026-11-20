@@ -1,14 +1,14 @@
-using System.Globalization;
+using Hostpanel.Sdk.Base;
+using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Http;
+using Hostpanel.Sdk.Plugins.Payment;
+using Hostpanel.Sdk.Plugins.StoredCredentials;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Application.Interfaces;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain.Enums;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Configuration;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Exceptions;
-using Hostpanel.Sdk.Base;
-using Hostpanel.Sdk.Plugins.Enums;
-using Hostpanel.Sdk.Plugins.Http;
-using Hostpanel.Sdk.Plugins.Payment;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 
@@ -23,21 +23,13 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Application;
 /// address; the payer pays there and comes back to the host; the host then asks <see cref="GetStatusAsync"/>
 /// (<c>GetPaymentDetails</c>), and only that answer decides whether the invoice is paid, never the parameters of
 /// the return address. A payment counts as paid only when the bank reports it deposited with response code "00".
+/// A payer who ticks "save my card" has the card bound under a <c>CardHolderID</c> on that same payment, and later
+/// invoices are charged to the binding without the payer (<see cref="IStoredCredentialPlugin"/>).
 /// </remarks>
-public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCancelPlugin
+public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCancelPlugin, IStoredCredentialPlugin
 {
     /// <summary>The plugin id as declared in plugin.json.</summary>
     public const string PluginId = "ameriabank";
-
-    /// <summary>The reason logged when the answer states no currency this plugin charges in.</summary>
-    private const string CurrencyUnknown = "the deposited currency is missing or unknown";
-
-    /// <summary>
-    /// The reason logged when the answer states no positive deposited or approved amount that is exact to the minor
-    /// unit.
-    /// </summary>
-    private const string AmountNotPositive =
-        "the deposited amount is missing, not positive or not exact to the minor unit";
 
     /// <summary>Structured logger, also passed through to the API client.</summary>
     private readonly ILogger<AmeriabankPaymentGateway> _logger;
@@ -47,6 +39,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
 
     /// <summary>Shared HTTP helper that bounds the calls in time and size and checks the answering host.</summary>
     private readonly PluginHttp _pluginHttp;
+
+    /// <summary>Reads a payment the same way for the hosted page flow and for a stored card charge.</summary>
+    private readonly AmeriabankStatusMapper _statusMapper;
 
     /// <summary>Initializes the gateway; the host builds it through its service provider.</summary>
     /// <param name="configuration">Configuration holding only this plugin's settings.</param>
@@ -78,12 +73,20 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         _logger = logger;
         _http = httpClient;
         _pluginHttp = new PluginHttp(timeProvider);
+        _statusMapper = new AmeriabankStatusMapper(logger);
     }
 
     /// <inheritdoc/>
     public string CurrencyCode => Currency();
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// A payment that saves the card carries the <c>CardHolderID</c> the host passed as the customer reference, which
+    /// makes the bank bind the card once the payer has paid.
+    /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The return address is not an absolute https address, or a payment that saves the card has no customer reference.
+    /// </exception>
     public async Task<PaymentSession> CreatePaymentAsync(PaymentInstruction instruction, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(instruction);
@@ -95,6 +98,10 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             throw new ArgumentException("The return address must be an absolute https address.", nameof(instruction));
         }
 
+        var cardHolderId = instruction.SavePaymentMethod
+            ? AmeriabankCardHolders.FromClientReference(instruction.CustomerRef ?? string.Empty)
+            : null;
+
         var client = CreateClient();
         var paymentId = await client.InitPaymentAsync(
             new AmeriabankInitRequest(
@@ -103,61 +110,19 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                 Currency: Currency(),
                 BackUrl: instruction.ReturnUrl,
                 Description: instruction.Description,
-                Opaque: instruction.OrderNumber),
+                Opaque: instruction.OrderNumber,
+                CardHolderId: cardHolderId),
             ct);
 
         var language = AmeriabankLanguages.ToPageLanguage(instruction.Language);
-        return new PaymentSession(paymentId, client.BuildPaymentPageUrl(paymentId, language));
+        return new PaymentSession(paymentId, AmeriabankPaymentPage.BuildUrl(BaseUrl(), paymentId, language));
     }
 
     /// <inheritdoc/>
     public async Task<GatewayPaymentStatus> GetStatusAsync(string gatewayOrderId, CancellationToken ct)
     {
         var details = await CreateClient().GetPaymentDetailsAsync(gatewayOrderId, ct);
-        var orderStatus = details.OrderStatus?.ToString(CultureInfo.InvariantCulture) ?? "none";
-        var raw = $"orderStatus:{orderStatus};responseCode:{details.ResponseCode ?? "none"}";
-
-        if (details.OrderStatus is null)
-        {
-            // Nothing says what became of the payment. "00" with no status is a payment still being set up;
-            // any other code is the gateway refusing the question, which must not read as "unpaid".
-            if (details.ResponseCode is null or AmeriabankResponseCodes.OperationSuccess)
-            {
-                return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
-            }
-
-            _logger.LogWarning(
-                "Ameriabank {Endpoint} answered code {Code} with no order status",
-                AmeriabankEndpoints.GetPaymentDetails,
-                details.ResponseCode);
-            throw new AmeriabankApiException(
-                AmeriabankFailureKind.Gateway,
-                $"{AmeriabankEndpoints.GetPaymentDetails}: gateway answered {details.ResponseCode}.",
-                details.ResponseCode);
-        }
-
-        switch ((AmeriabankOrderStatusCode)details.OrderStatus.Value)
-        {
-            case AmeriabankOrderStatusCode.Deposited
-                when details.ResponseCode == AmeriabankResponseCodes.OperationSuccess:
-                return MapPaidStatus(details, raw, gatewayOrderId);
-
-            // Deposited but not "00" contradicts itself; never release goods on it.
-            case AmeriabankOrderStatusCode.Deposited:
-                _logger.LogWarning(
-                    "Ameriabank payment {PaymentId} is deposited but the response code is {Code}; treated as pending",
-                    gatewayOrderId,
-                    details.ResponseCode);
-                return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
-
-            case AmeriabankOrderStatusCode.Reversed:
-            case AmeriabankOrderStatusCode.Refunded:
-            case AmeriabankOrderStatusCode.Declined:
-                return new GatewayPaymentStatus(GatewayPaymentState.Declined, null, raw);
-
-            default:
-                return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
-        }
+        return _statusMapper.Map(details, gatewayOrderId);
     }
 
     /// <inheritdoc/>
@@ -165,9 +130,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amountMinor);
 
-        // RefundPayment answers only a response code, so the payment id is the one usable reference.
-        await CreateClient().RefundPaymentAsync(gatewayOrderId, AmeriabankAmounts.ToMajor(amountMinor), ct);
-        return gatewayOrderId;
+        return await SendRefundAsync(CreateClient(), gatewayOrderId, amountMinor, ct);
     }
 
     /// <summary>
@@ -210,12 +173,12 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         {
             // The bank refused the question: whether the refund happened is unknown, so it must not be sent blind.
             _logger.LogWarning(
-                "Ameriabank {Endpoint} answered code {Code} before a refund",
-                AmeriabankEndpoints.GetPaymentDetails,
+                "Ameriabank {Operation} answered code {Code} before a refund",
+                AmeriabankOperations.GetPaymentDetails,
                 details.ResponseCode);
             throw new AmeriabankApiException(
                 AmeriabankFailureKind.Gateway,
-                $"{AmeriabankEndpoints.GetPaymentDetails}: gateway answered {details.ResponseCode}.",
+                $"{AmeriabankOperations.GetPaymentDetails}: gateway answered {details.ResponseCode}.",
                 details.ResponseCode);
         }
 
@@ -227,7 +190,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             refundedMinor = AmeriabankAmounts.ToMinor(refunded)
                 ?? throw new AmeriabankApiException(
                     AmeriabankFailureKind.Transport,
-                    $"{AmeriabankEndpoints.GetPaymentDetails}: the refunded total is not an exact amount.");
+                    $"{AmeriabankOperations.GetPaymentDetails}: the refunded total is not an exact amount.");
         }
 
         // The bank reports a total, not a per-refund record: reaching the earlier total plus this amount means it
@@ -245,10 +208,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             return instruction.GatewayOrderId;
         }
 
-        // RefundPayment answers only a response code, so the payment id is the one usable reference.
-        await client.RefundPaymentAsync(
-            instruction.GatewayOrderId, AmeriabankAmounts.ToMajor(instruction.AmountMinor), ct);
-        return instruction.GatewayOrderId;
+        return await SendRefundAsync(client, instruction.GatewayOrderId, instruction.AmountMinor, ct);
     }
 
     /// <inheritdoc/>
@@ -292,64 +252,96 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         }
     }
 
-    /// <summary>
-    /// Maps a deposited payment with code "00" to paid, but only when the bank states what the host checks the payment
-    /// against: a currency this plugin charges in and a positive amount that is exact to the minor unit. The host skips
-    /// its amount and currency check for a value that is missing, so a gap here would settle an invoice for any sum.
-    /// Anything less is pending with a warning, which credits nothing and keeps the payment open for an operator.
-    /// </summary>
-    /// <param name="details">The payment details of a deposited payment.</param>
-    /// <param name="raw">The raw status text to report.</param>
-    /// <param name="paymentId">The payment id the host asked about.</param>
-    /// <returns>The paid status, or a pending one when something the host must check is missing.</returns>
-    private GatewayPaymentStatus MapPaidStatus(AmeriabankPaymentDetails details, string raw, string paymentId)
+    /// <inheritdoc/>
+    /// <remarks>The bank keeps no customer record: the client reference is the <c>CardHolderID</c>, so no call is made.</remarks>
+    /// <exception cref="ArgumentException">The client reference is blank, too long or holds characters the bank may not accept.</exception>
+    public Task<CredentialCustomerResult> EnsureCustomerAsync(CredentialCustomerContext context, CancellationToken ct)
     {
-        var currency = AmeriabankCurrencies.ToNumeric(details.Currency);
-        if (currency is null)
-        {
-            return Hold(raw, paymentId, CurrencyUnknown);
-        }
+        ArgumentNullException.ThrowIfNull(context);
 
-        var amountMinor = CapturedAmountMinor(details);
-        if (amountMinor is not > 0)
-        {
-            return Hold(raw, paymentId, AmountNotPositive);
-        }
-
-        return new GatewayPaymentStatus(
-            GatewayPaymentState.Paid, details.Rrn ?? details.ApprovalCode ?? paymentId, raw, amountMinor, currency);
+        var cardHolderId = AmeriabankCardHolders.FromClientReference(context.ClientReference);
+        return Task.FromResult(new CredentialCustomerResult(cardHolderId));
     }
 
-    /// <summary>Answers pending for a deposited payment that cannot be reported as paid, and logs why.</summary>
-    /// <param name="raw">The raw status text to report.</param>
-    /// <param name="paymentId">The payment id the host asked about.</param>
-    /// <param name="reason">The fixed reason, never text taken from the bank's answer.</param>
-    /// <returns>The pending status.</returns>
-    private GatewayPaymentStatus Hold(string raw, string paymentId, string reason)
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The bank binds a card only while the payer pays for something, never on its own, so a standalone save is not
+    /// possible. The host saves a card through <see cref="PaymentInstruction.SavePaymentMethod"/> on a payment.
+    /// </remarks>
+    /// <exception cref="NotSupportedException">Always: the bank cannot bind a card without a payment.</exception>
+    public Task<SaveMethodSession> BeginSaveMethodAsync(SaveMethodContext context, CancellationToken ct)
     {
-        _logger.LogWarning(
-            "Ameriabank payment {PaymentId} is deposited but is held as pending: {Reason}", paymentId, reason);
-        return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
+        throw new NotSupportedException("Ameriabank binds a card only within a payment, not on its own.");
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>No session is ever opened (see <see cref="BeginSaveMethodAsync"/>), so every session id is an abandoned one.</remarks>
+    public Task<SavedMethodResult> CompleteSaveMethodAsync(string sessionId, CancellationToken ct)
+    {
+        return Task.FromResult(new SavedMethodResult(false, null));
+    }
+
+    /// <inheritdoc/>
+    public async Task<StoredChargeResult> ChargeAsync(StoredChargeInstruction instruction, CancellationToken ct)
+    {
+        return await CreateStoredCredentialService().ChargeAsync(instruction, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task<StoredChargeLookup> FindChargeAsync(string customerRef, string idempotencyKey, CancellationToken ct)
+    {
+        return await CreateStoredCredentialService().FindChargeAsync(customerRef, idempotencyKey, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<SavedMethod>> ListMethodsAsync(string customerRef, CancellationToken ct)
+    {
+        return await CreateStoredCredentialService().ListMethodsAsync(customerRef, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task SetDefaultMethodAsync(string customerRef, string methodRef, CancellationToken ct)
+    {
+        await CreateStoredCredentialService().SetDefaultMethodAsync(customerRef, methodRef, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task RemoveMethodAsync(string customerRef, string methodRef, CancellationToken ct)
+    {
+        await CreateStoredCredentialService().RemoveMethodAsync(customerRef, methodRef, ct);
     }
 
     /// <summary>
-    /// Picks the amount the bank says it took, in minor units: the deposited amount, else the approved one. The host
-    /// refuses a paid status whose amount differs from the invoice.
+    /// Sends a refund to the bank. <c>RefundPayment</c> answers only a response code, so the payment id is the one
+    /// usable reference.
     /// </summary>
-    /// <param name="details">The payment details.</param>
-    /// <returns>
-    /// The amount in minor units, or <see langword="null"/> when the bank reported no deposited or approved amount.
-    /// </returns>
-    private static long? CapturedAmountMinor(AmeriabankPaymentDetails details)
+    /// <param name="client">The bank's calls.</param>
+    /// <param name="gatewayOrderId">The gateway's <c>PaymentID</c>.</param>
+    /// <param name="amountMinor">The amount to give back, in minor units.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The payment id.</returns>
+    /// <exception cref="AmeriabankApiException">The bank refused the refund or the call failed.</exception>
+    private static async Task<string> SendRefundAsync(
+        IAmeriabankApi client, string gatewayOrderId, long amountMinor, CancellationToken ct)
     {
-        // The registered amount is deliberately not a fallback: it is what we asked for, not what the bank took, and
-        // reporting it would let a paid status with no captured amount pass the host's amount check.
-        var major = details.DepositedAmount is > 0m
-            ? details.DepositedAmount
-            : details.ApprovedAmount is > 0m
-                ? details.ApprovedAmount
-                : null;
-        return major is null ? null : AmeriabankAmounts.ToMinor(major.Value);
+        await client.RefundPaymentAsync(gatewayOrderId, AmeriabankAmounts.ToMajor(amountMinor), ct);
+        return gatewayOrderId;
+    }
+
+    /// <summary>Builds the stored card operations on a client made from the plugin's current settings.</summary>
+    /// <returns>The service.</returns>
+    /// <exception cref="InvalidOperationException">A required setting is missing or a setting is malformed.</exception>
+    private AmeriabankStoredCredentialService CreateStoredCredentialService()
+    {
+        return new AmeriabankStoredCredentialService(CreateClient(), _statusMapper, BaseUrl(), _logger);
+    }
+
+    /// <summary>Gets the address of the environment the plugin is switched to.</summary>
+    /// <returns>The test or the live base address.</returns>
+    /// <exception cref="InvalidOperationException">The test mode setting is malformed.</exception>
+    private string BaseUrl()
+    {
+        return IsTestMode() ? AmeriabankEndpoints.TestBaseUrl : AmeriabankEndpoints.LiveBaseUrl;
     }
 
     /// <summary>Builds a low-level API client from the plugin's current settings.</summary>
@@ -357,9 +349,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <exception cref="InvalidOperationException">A required setting is missing or a setting is malformed.</exception>
     private IAmeriabankApi CreateClient()
     {
-        var baseUrl = IsTestMode() ? AmeriabankEndpoints.TestBaseUrl : AmeriabankEndpoints.LiveBaseUrl;
         var options = new AmeriabankClientOptions(
-            baseUrl,
+            BaseUrl(),
             Require(AmeriabankConfigKeys.ClientId),
             Require(AmeriabankConfigKeys.Username),
             Require(AmeriabankConfigKeys.Password));

@@ -3,7 +3,9 @@ using Innovayse.Hostpanel.Plugins.Ameriabank.Application;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Configuration;
 using Hostpanel.Sdk.Plugins.Enums;
+using Hostpanel.Sdk.Plugins.Manifest;
 using Hostpanel.Sdk.Plugins.Payment;
+using Hostpanel.Sdk.Plugins.StoredCredentials;
 
 namespace Innovayse.Hostpanel.Plugins.Ameriabank.Tests;
 
@@ -44,6 +46,16 @@ public class PluginManifestTests
         Assert.Equal(typeof(AmeriabankPaymentGateway).FullName, entryPoint);
         Assert.True(typeof(IPaymentPlugin).IsAssignableFrom(typeof(AmeriabankPaymentGateway)));
         Assert.True(typeof(IPaymentCancelPlugin).IsAssignableFrom(typeof(AmeriabankPaymentGateway)), "The cancel capability is declared by the interface.");
+    }
+
+    /// <summary>The manifest lists the stored credential capability exactly because the entry point implements it.</summary>
+    [Fact]
+    public void Manifest_DeclaresTheStoredCredentialCapabilityTheCodeImplements()
+    {
+        var capabilities = ReadManifest().GetProperty("capabilities").EnumerateArray().Select(c => c.GetString()).ToList();
+
+        Assert.Equal(new[] { PluginCapabilities.StoredCredentials }, capabilities);
+        Assert.True(typeof(IStoredCredentialPlugin).IsAssignableFrom(typeof(AmeriabankPaymentGateway)));
     }
 
     /// <summary>The manifest version equals the assembly version, which the release workflow also checks against the tag.</summary>
