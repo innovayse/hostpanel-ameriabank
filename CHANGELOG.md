@@ -3,6 +3,25 @@
 All notable changes to this plugin are documented in this file. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.0] - 2026-11-20
+
+### Added
+
+- Saved cards for renewals. The plugin implements the stored credential capability and declares `storedCredentials`. A payment that asks to save the card sends the client reference as the `CardHolderID` on `InitPayment`, so the bank binds the card on that payment, and the paid status reports the saved method with the last four digits and the expiry. A later invoice is charged to the binding with `MakeBindingPayment`, without the payer. The bank's order id is derived from the host's idempotency key and checked with `GetPaymentId` first, so a repeated key answers the earlier charge and never charges twice. A charge that needs a 3-D Secure step is declined. `GetBindings` lists the card of a client and `DeactivateBinding` removes it. A card cannot be saved on its own, only within a payment, so starting a standalone save is refused.
+
+### Changed
+
+- The mapping of payment details to a paid, pending or declined status moved to one class that the hosted page flow and the stored card charge both use.
+- The address of the hosted payment page is built in the Domain and no longer belongs to the bank port. Operation names used in messages come from one Domain list that the endpoint addresses are built from, so Application no longer reads Infrastructure constants beyond composing the client.
+- Both refund overloads send the refund through one method. The overload without a refund record cannot tell a retry from a new partial refund, so it still does not skip.
+- `GetPaymentDetails` throws a gateway failure when the answer has no order status and an error code, in the client, so every caller reads the refusal the same way.
+- The cancel tests live in their own file.
+
+### Not done
+
+- Two stage payments, a payment timeout and the new payment states need changes in the SDK. Checking the assumptions in the README against the sandbox needs a live account.
+
 ## [1.0.4] - 2026-11-12
 
 ### Changed

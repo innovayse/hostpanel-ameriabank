@@ -6,21 +6,18 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Application.Interfaces;
 internal interface IAmeriabankApi
 {
     /// <summary>Registers a one-stage payment and returns the id the payer is sent to the payment page with.</summary>
-    /// <param name="request">The payment to register.</param>
+    /// <param name="request">The payment to register; a card holder id in it asks the bank to bind the card.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The gateway's <c>PaymentID</c>.</returns>
     Task<string> InitPaymentAsync(AmeriabankInitRequest request, CancellationToken ct);
 
-    /// <summary>Builds the address of the hosted payment page for a registered payment.</summary>
-    /// <param name="paymentId">The gateway's <c>PaymentID</c>.</param>
-    /// <param name="language">The page language, one of <see cref="AmeriabankLanguages"/>.</param>
-    /// <returns>The absolute address to redirect the payer to.</returns>
-    string BuildPaymentPageUrl(string paymentId, string language);
-
     /// <summary>Reads the current state of a payment.</summary>
     /// <param name="paymentId">The gateway's <c>PaymentID</c>.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The parsed state. Business outcomes are not thrown here: the caller maps them.</returns>
+    /// <returns>
+    /// The parsed state. Business outcomes are not thrown here: the caller maps them. The one exception is an answer
+    /// that names no order status and carries an error code, which is the bank refusing the question and throws.
+    /// </returns>
     Task<AmeriabankPaymentDetails> GetPaymentDetailsAsync(string paymentId, CancellationToken ct);
 
     /// <summary>Refunds a captured payment, fully or partially.</summary>
@@ -35,4 +32,27 @@ internal interface IAmeriabankApi
     /// <param name="ct">Cancellation token.</param>
     /// <returns>A task that completes when the gateway reversed the payment.</returns>
     Task CancelPaymentAsync(string paymentId, CancellationToken ct);
+
+    /// <summary>Finds the payment registered under a merchant order id.</summary>
+    /// <param name="orderId">The numeric merchant order id.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The gateway's <c>PaymentID</c>, or <see langword="null"/> when no payment is registered under the id.</returns>
+    Task<string?> FindPaymentIdAsync(long orderId, CancellationToken ct);
+
+    /// <summary>Lists every card binding of the merchant.</summary>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>The bindings, active and inactive.</returns>
+    Task<IReadOnlyList<AmeriabankBinding>> GetBindingsAsync(CancellationToken ct);
+
+    /// <summary>Deactivates the card binding of a card holder.</summary>
+    /// <param name="cardHolderId">The <c>CardHolderID</c> the card was bound under.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>A task that completes when the bank deactivated the binding.</returns>
+    Task DeactivateBindingAsync(string cardHolderId, CancellationToken ct);
+
+    /// <summary>Charges a card binding without the payer.</summary>
+    /// <param name="request">The binding, the order id and the amount.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <returns>What the bank answered; the payment itself is read afterwards with <see cref="GetPaymentDetailsAsync"/>.</returns>
+    Task<AmeriabankBindingAnswer> MakeBindingPaymentAsync(AmeriabankBindingRequest request, CancellationToken ct);
 }

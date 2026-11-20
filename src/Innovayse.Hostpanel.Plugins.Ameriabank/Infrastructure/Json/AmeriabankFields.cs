@@ -63,4 +63,31 @@ internal static class AmeriabankFields
 
     /// <summary>Answer: the issuer's approval code.</summary>
     public const string ApprovalCode = "ApprovalCode";
+
+    /// <summary>Request and answer: the merchant's id for the card holder a card is bound under.</summary>
+    public const string CardHolderId = "CardHolderID";
+
+    /// <summary>Request: the payment type of a binding operation.</summary>
+    public const string PaymentType = "PaymentType";
+
+    /// <summary>Answer: the masked card number.</summary>
+    public const string CardNumber = "CardNumber";
+
+    /// <summary>Answer: the card expiry.</summary>
+    public const string ExpDate = "ExpDate";
+
+    /// <summary>Answer: the bank's id of a card binding.</summary>
+    public const string BindingId = "BindingID";
+
+    /// <summary>Answer of <c>MakeBindingPayment</c>: the address of a 3-D Secure step, when the bank asks for one.</summary>
+    public const string AcsUrl = "AcsUrl";
+
+    /// <summary>Answer of <c>GetBindings</c>: the list of bindings, spelled as the bank spells it.</summary>
+    public const string CardBindings = "CardBindingFileds";
+
+    /// <summary>Answer of <c>GetBindings</c>: the masked card number of a binding.</summary>
+    public const string CardPan = "CardPan";
+
+    /// <summary>Answer of <c>GetBindings</c>: whether a binding is active, spelled as the bank spells it.</summary>
+    public const string IsActive = "IsAvtive";
 }
