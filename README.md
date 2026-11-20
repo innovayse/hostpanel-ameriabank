@@ -66,8 +66,8 @@ card holder).
 | `ListMethodsAsync` | `GetBindings` | The active binding of the card holder. |
 | `SetDefaultMethodAsync` | `GetBindings` | One binding per card holder, so it only confirms the binding is active. |
 | `RemoveMethodAsync` | `DeactivateBinding` | |
-| `ChargeAsync` | `GetPaymentId`, `MakeBindingPayment`, `GetPaymentDetails` | The bank `OrderID` is derived from the idempotency key (SHA-256, 18 digits), so it is the record of the charge: the order is looked up first and a key that already charged answers that charge. The charge is then read with the same mapping as a hosted payment, so only a deposited payment with `00` succeeds. A refusal that registers no payment, or an answer with a 3-D Secure step (`AcsUrl`), is declined. An approval that names no payment throws, because the outcome is unknown. |
-| `FindChargeAsync` | `GetPaymentId`, `GetPaymentDetails` | Not found only when the bank names no payment for the key's order. |
+| `ChargeAsync` | `GetPaymentId`, `MakeBindingPayment`, `GetPaymentDetails` | The bank `OrderID` is derived from the idempotency key (SHA-256, 18 digits), so it is the record of the charge: the order is looked up first and a key that already charged answers that charge. The charge is then read with the same mapping as a hosted payment, so only a deposited payment with `00` succeeds. A refusal that registers no payment is declined. An answer with a 3-D Secure step (`AcsUrl`) answers the action required outcome with the bank's hosted payment page for the registered payment, and the host resolves the settled outcome through `FindChargeAsync`. An approval that names no payment throws, because the outcome is unknown. |
+| `FindChargeAsync` | `GetPaymentId`, `GetPaymentDetails` | Not found only when the bank answers that it does not know the key's order (assumption 14). Any other answer without a payment throws, so a refused lookup never reads as a charge that did not happen. |
 
 Status mapping: `OrderStatus` 2 with `00` is paid; 3 (reversed), 4 (refunded) and 6 (declined) are declined;
 0, 1, 5 and anything unknown are pending. A "deposited" answer without `00` is treated as pending, never
@@ -117,8 +117,13 @@ recalled. They are the first things to confirm with sandbox credentials, and eac
     reference (ASCII letters, digits, hyphen, underscore, at most 64); `PaymentType` 6 (`BindingMainRest`) is what the binding
     operations expect; `GetBindings` and `DeactivateBinding` answer the text code `00` on success; `GetBindings` returns
     one active binding per card holder; `CardPan` ends in the last four digits; `ExpDate` is `MMYY` or `YYYYMM`; an unknown
-    order answers `GetPaymentId` with no `PaymentId`; and the bank accepts an `OrderID` of up to 18 digits. Each is in one
+    order answers `GetPaymentId` with no `PaymentId` (see assumption 14); and the bank accepts an `OrderID` of up to 18 digits. Each is in one
     place: `AmeriabankCardHolders`, `AmeriabankPaymentType`, `AmeriabankCards`, `AmeriabankOrderIds.FromIdempotencyKey`.
+14. **Unknown order code**: `GetPaymentId` answers the response code `12` with no `PaymentId` for an order the bank has never
+    seen. The code is not on the public help page. Any other code without a payment is treated as a refusal of the question
+    and thrown. It lives in one place, `AmeriabankResponseCodes.OrderNotFound`.
+15. **3-D Secure on a stored charge**: the hosted payment page of the registered payment (not the `AcsUrl`, which belongs to
+    the issuer) finishes the payer's authentication, and the order status then settles as for a hosted payment.
 
 The host registers no named HTTP client for this plugin, so the factory returns a default one. The plugin caps
 its timeout at 30 seconds; retry and circuit breaking would have to come from the host. It cannot turn redirects off on

@@ -169,15 +169,34 @@ internal sealed class AmeriabankApiClient : IAmeriabankApi
     /// <summary>Finds the payment registered under a merchant order id.</summary>
     /// <param name="orderId">The numeric merchant order id.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The gateway's <c>PaymentID</c>, or <see langword="null"/> when the bank names none for the order.</returns>
-    /// <exception cref="AmeriabankApiException">The call failed on the transport or the answer was unreadable.</exception>
+    /// <returns>
+    /// The gateway's <c>PaymentID</c>, or <see langword="null"/> only when the bank answered that it does not know the order
+    /// (<see cref="AmeriabankResponseCodes.OrderNotFound"/>).
+    /// </returns>
+    /// <exception cref="AmeriabankApiException">
+    /// The call failed on the transport, the answer was unreadable, or the bank answered no payment and any other code, such
+    /// as a refusal of the credentials. Such an answer says nothing about the order, so it is never read as "not found".
+    /// </exception>
     public async Task<string?> FindPaymentIdAsync(long orderId, CancellationToken ct)
     {
         var body = MerchantBody();
         body[AmeriabankFields.OrderId] = orderId;
 
         using var doc = await PostAsync(AmeriabankEndpoints.GetPaymentId, body, ct);
-        return AmeriabankJson.GetString(doc.RootElement, AmeriabankFields.PaymentId);
+        var paymentId = AmeriabankJson.GetString(doc.RootElement, AmeriabankFields.PaymentId);
+        if (paymentId is not null)
+        {
+            return paymentId;
+        }
+
+        if (AmeriabankJson.GetString(doc.RootElement, AmeriabankFields.ResponseCode) == AmeriabankResponseCodes.OrderNotFound)
+        {
+            return null;
+        }
+
+        ThrowUnlessApproved(doc.RootElement, AmeriabankEndpoints.GetPaymentId);
+        throw new AmeriabankApiException(
+            AmeriabankFailureKind.Transport, $"{AmeriabankEndpoints.GetPaymentId}: the answer carried no PaymentID.");
     }
 
     /// <summary>Lists every card binding of the merchant.</summary>

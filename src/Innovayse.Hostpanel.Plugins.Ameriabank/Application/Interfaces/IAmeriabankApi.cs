@@ -36,7 +36,7 @@ internal interface IAmeriabankApi
     /// <summary>Finds the payment registered under a merchant order id.</summary>
     /// <param name="orderId">The numeric merchant order id.</param>
     /// <param name="ct">Cancellation token.</param>
-    /// <returns>The gateway's <c>PaymentID</c>, or <see langword="null"/> when no payment is registered under the id.</returns>
+    /// <returns>The gateway's <c>PaymentID</c>, or <see langword="null"/> only when the bank answered that it does not know the order.</returns>
     Task<string?> FindPaymentIdAsync(long orderId, CancellationToken ct);
 
     /// <summary>Lists every card binding of the merchant.</summary>

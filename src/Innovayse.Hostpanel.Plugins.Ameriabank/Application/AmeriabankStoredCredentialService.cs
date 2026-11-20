@@ -20,17 +20,23 @@ internal sealed class AmeriabankStoredCredentialService
     /// <summary>Reads a payment the way the hosted page flow reads it.</summary>
     private readonly AmeriabankStatusMapper _statusMapper;
 
+    /// <summary>The environment base address, which the payment page of a charge that needs the payer is built on.</summary>
+    private readonly string _baseUrl;
+
     /// <summary>Structured logger; no card holder id or card detail is ever logged.</summary>
     private readonly ILogger _logger;
 
     /// <summary>Initializes the service.</summary>
     /// <param name="api">The bank's calls.</param>
     /// <param name="statusMapper">Reads a payment the way the hosted page flow reads it.</param>
+    /// <param name="baseUrl">The environment base address including the <c>/VPOS</c> path.</param>
     /// <param name="logger">Structured logger; no card holder id or card detail is ever logged.</param>
-    public AmeriabankStoredCredentialService(IAmeriabankApi api, AmeriabankStatusMapper statusMapper, ILogger logger)
+    public AmeriabankStoredCredentialService(
+        IAmeriabankApi api, AmeriabankStatusMapper statusMapper, string baseUrl, ILogger logger)
     {
         _api = api;
         _statusMapper = statusMapper;
+        _baseUrl = baseUrl;
         _logger = logger;
     }
 
@@ -87,7 +93,8 @@ internal sealed class AmeriabankStoredCredentialService
     /// <summary>
     /// Charges the stored card. The order id is derived from the idempotency key, so a repeat of the same key first asks
     /// the bank whether that order exists and answers its state instead of charging again. A charge that needs the payer
-    /// (a 3-D Secure step) cannot finish unattended and is declined.
+    /// (a 3-D Secure step) answers the action required outcome with the bank's own payment page for the registered
+    /// payment; the host resolves the settled outcome later with <see cref="FindChargeAsync"/>.
     /// </summary>
     /// <param name="instruction">The customer, method, amount, currency, invoice reference and idempotency key.</param>
     /// <param name="ct">Cancellation token.</param>
@@ -118,12 +125,14 @@ internal sealed class AmeriabankStoredCredentialService
                 Opaque: instruction.InvoiceReference),
             ct);
 
-        if (answer.RequiresAuthentication)
+        if (answer.RequiresAuthentication && answer.PaymentId is not null)
         {
-            _logger.LogWarning(
-                "Ameriabank stored charge for invoice {Invoice} needs the payer to authenticate; declined",
+            _logger.LogInformation(
+                "Ameriabank stored charge for invoice {Invoice} needs the payer to authenticate",
                 instruction.InvoiceReference);
-            return new StoredChargeResult(StoredChargeOutcome.Declined, null, null, null, null);
+            var pageUrl = AmeriabankPaymentPage.BuildUrl(
+                _baseUrl, answer.PaymentId, AmeriabankLanguages.ToPageLanguage(null));
+            return new StoredChargeResult(StoredChargeOutcome.ActionRequired, null, null, null, pageUrl);
         }
 
         if (answer.PaymentId is null)

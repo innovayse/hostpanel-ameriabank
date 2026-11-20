@@ -63,6 +63,21 @@ public class AmeriabankApiClientBindingTests
         Assert.Null(await CreateClient(bank).FindPaymentIdAsync(1, CancellationToken.None));
     }
 
+    /// <summary>Any other answer without a payment id is the bank refusing the question, and says nothing about the order.</summary>
+    /// <param name="answer">The bank's answer.</param>
+    [Theory]
+    [InlineData("""{"PaymentId":null,"ResponseCode":"05"}""")]
+    [InlineData("""{"PaymentId":null,"ResponseCode":"01","ResponseMessage":"Invalid credentials"}""")]
+    [InlineData("""{"ResponseMessage":"no code at all"}""")]
+    public async Task FindPaymentIdAsync_WhenTheBankRefusesTheQuestion_Throws(string answer)
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(answer);
+
+        await Assert.ThrowsAsync<AmeriabankApiException>(
+            () => CreateClient(bank).FindPaymentIdAsync(1, CancellationToken.None));
+    }
+
     /// <summary>The list is read with the bank's own spelling of the member names, and an entry with no holder id is skipped.</summary>
     [Fact]
     public async Task GetBindingsAsync_ReadsTheBindings()

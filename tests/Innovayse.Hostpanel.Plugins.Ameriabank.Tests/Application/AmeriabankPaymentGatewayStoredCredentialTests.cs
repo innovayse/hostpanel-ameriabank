@@ -1,5 +1,6 @@
 using Hostpanel.Sdk.Plugins.Enums;
 using Hostpanel.Sdk.Plugins.StoredCredentials;
+using Innovayse.Hostpanel.Plugins.Ameriabank.Infrastructure.Exceptions;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Tests.Fixtures;
 
 namespace Innovayse.Hostpanel.Plugins.Ameriabank.Tests.Application;
@@ -232,9 +233,12 @@ public class AmeriabankPaymentGatewayStoredCredentialTests
         Assert.Equal(StoredChargeOutcome.Declined, result.Outcome);
     }
 
-    /// <summary>A charge that needs the payer to authenticate cannot finish unattended and is declined, without reading a payment.</summary>
+    /// <summary>
+    /// A charge that needs the payer to authenticate answers the action required outcome with the bank's payment page for
+    /// the registered payment, and reads no payment yet.
+    /// </summary>
     [Fact]
-    public async Task ChargeAsync_WhenTheBankAsksForAuthentication_IsDeclined()
+    public async Task ChargeAsync_WhenTheBankAsksForAuthentication_AnswersActionRequiredWithThePaymentPage()
     {
         var bank = new FakeHttpMessageHandler();
         bank.EnqueueJson(NoPayment);
@@ -242,8 +246,21 @@ public class AmeriabankPaymentGatewayStoredCredentialTests
 
         var result = await TestGateway.Create(bank).ChargeAsync(Charge(), CancellationToken.None);
 
-        Assert.Equal(StoredChargeOutcome.Declined, result.Outcome);
+        Assert.Equal(StoredChargeOutcome.ActionRequired, result.Outcome);
+        Assert.Contains("Payments/Pay?id=p-1", result.ActionUrl, StringComparison.Ordinal);
         Assert.Equal(2, bank.Requests.Count);
+    }
+
+    /// <summary>A 3-D Secure step with no registered payment leaves nothing to send the payer to, so the outcome is unknown and thrown.</summary>
+    [Fact]
+    public async Task ChargeAsync_WhenAuthenticationIsAskedWithoutAPayment_Throws()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(NoPayment);
+        bank.EnqueueJson("""{"PaymentID":null,"ResponseCode":"00","AcsUrl":"https://acs.example/3ds"}""");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => TestGateway.Create(bank).ChargeAsync(Charge(), CancellationToken.None));
     }
 
     /// <summary>A refusal that registered no payment is a declined result.</summary>
@@ -309,6 +326,17 @@ public class AmeriabankPaymentGatewayStoredCredentialTests
 
         Assert.False(lookup.Found);
         Assert.Null(lookup.Outcome);
+    }
+
+    /// <summary>A refused lookup is not a statement that the key never charged, so it throws and the host never charges again on it.</summary>
+    [Fact]
+    public async Task FindChargeAsync_WhenTheBankRefusesTheLookup_Throws()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson("""{"PaymentId":null,"ResponseCode":"01"}""");
+
+        await Assert.ThrowsAsync<AmeriabankApiException>(
+            () => TestGateway.Create(bank).FindChargeAsync("client-7", "key-1", CancellationToken.None));
     }
 
     /// <summary>A key whose order the bank knows is reported with the state of its payment.</summary>

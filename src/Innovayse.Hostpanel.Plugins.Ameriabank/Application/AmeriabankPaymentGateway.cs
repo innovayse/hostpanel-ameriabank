@@ -333,7 +333,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <exception cref="InvalidOperationException">A required setting is missing or a setting is malformed.</exception>
     private AmeriabankStoredCredentialService CreateStoredCredentialService()
     {
-        return new AmeriabankStoredCredentialService(CreateClient(), _statusMapper, _logger);
+        return new AmeriabankStoredCredentialService(CreateClient(), _statusMapper, BaseUrl(), _logger);
     }
 
     /// <summary>Gets the address of the environment the plugin is switched to.</summary>
