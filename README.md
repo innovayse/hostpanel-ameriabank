@@ -10,9 +10,10 @@
 
 Card payments through the Ameriabank vPOS 3.x hosted payment page, as an external payment plugin for
 [Hostpanel](https://github.com/innovayse/hostpanel), published by Innovayse. It is built only against the plugin SDK
-([`Hostpanel.Sdk` 3.7.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
+([`Hostpanel.Sdk` 3.11.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
 The manifest's `sdkVersion` of `1.0` is the plugin contract level the host checks, not the version of the SDK package:
-the package is at 3.7.0 while the contract level it implements is still 1.0.
+the package is at 3.11.0 while the contract level it implements is still 1.0.
+The plugin needs Hostpanel **0.8.0** or later (`minHostVersion`), the first host release that ships `Hostpanel.Sdk` 3.11.0.
 
 The plugin registers a payment, sends the payer to the bank's page, and decides whether the invoice is paid
 by asking the bank (`GetPaymentDetails`), not by trusting the parameters of the return address. It can also
@@ -97,7 +98,7 @@ recalled. They are the first things to confirm with sandbox credentials, and eac
    digits (`71755850000`) and sends that. Because the invoice id has no leading zero and the second is always ten
    digits, two different order numbers can never give one id; any text outside that format is refused instead of
    guessed at. If the bank's `OrderID` is 32-bit, this fails at `InitPayment` and the mapping in that one class changes.
-2. **`Amount` is in major units** with two decimals (`1200.00`), converted from the host's minor units.
+2. **`Amount` is in major units** with the decimals of the currency, two for every currency this plugin offers (`1200.00`), converted from the host's minor units by `PluginMoney` of the SDK.
 3. **`Currency` is the ISO 4217 numeric code** (`051`). The details answer may write letters; both are accepted.
 4. **Status numbering** of `OrderStatus` (0 to 6) follows the card processing numbering the bank's guide
    uses. Only 2 counts as paid.

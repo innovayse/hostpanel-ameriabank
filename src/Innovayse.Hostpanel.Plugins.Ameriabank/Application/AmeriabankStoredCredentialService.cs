@@ -118,7 +118,7 @@ internal sealed class AmeriabankStoredCredentialService
             new AmeriabankBindingRequest(
                 CardHolderId: instruction.MethodRef,
                 OrderId: orderId,
-                Amount: AmeriabankAmounts.ToMajor(instruction.AmountMinor),
+                Amount: AmeriabankAmounts.ToMajor(instruction.AmountMinor, instruction.Currency),
                 Currency: instruction.Currency,
                 BackUrl: instruction.ReturnUrl,
                 Description: instruction.InvoiceReference,

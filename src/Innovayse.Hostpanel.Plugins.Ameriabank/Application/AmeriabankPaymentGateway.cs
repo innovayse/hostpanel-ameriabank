@@ -103,11 +103,12 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             : null;
 
         var client = CreateClient();
+        var currency = Currency();
         var paymentId = await client.InitPaymentAsync(
             new AmeriabankInitRequest(
                 OrderId: AmeriabankOrderIds.FromOrderNumber(instruction.OrderNumber),
-                Amount: AmeriabankAmounts.ToMajor(instruction.AmountMinor),
-                Currency: Currency(),
+                Amount: AmeriabankAmounts.ToMajor(instruction.AmountMinor, currency),
+                Currency: currency,
                 BackUrl: instruction.ReturnUrl,
                 Description: instruction.Description,
                 Opaque: instruction.OrderNumber,
@@ -130,7 +131,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(amountMinor);
 
-        return await SendRefundAsync(CreateClient(), gatewayOrderId, amountMinor, ct);
+        return await SendRefundAsync(CreateClient(), gatewayOrderId, amountMinor, Currency(), ct);
     }
 
     /// <summary>
@@ -141,9 +142,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <see cref="RefundInstruction.AmountMinor"/>: the payment id is answered and nothing is sent. Otherwise the
     /// refund is sent, so a second, smaller partial refund is told apart from a retry. An answer without a
     /// <c>RefundedAmount</c> counts as nothing refunded; the bank refusing a refund beyond what is still refundable is
-    /// then the only protection. A <c>RefundedAmount</c> that is present but not an exact amount (more than two
-    /// decimals, or too large) cannot be compared, so it throws and nothing is sent. A status that cannot be read
-    /// throws and nothing is refunded.
+    /// then the only protection. A <c>RefundedAmount</c> that is present but not an exact amount (with more decimals
+    /// than the currency has, or too large) cannot be compared, so it throws and nothing is sent. A status that cannot
+    /// be read throws and nothing is refunded.
     /// </summary>
     /// <param name="instruction">
     /// The payment id, the amount in minor units, the host's refund id and what was refunded before.
@@ -187,7 +188,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         long refundedMinor = 0;
         if (details.RefundedAmount is { } refunded)
         {
-            refundedMinor = AmeriabankAmounts.ToMinor(refunded)
+            refundedMinor = AmeriabankAmounts.ToMinor(refunded, Currency())
                 ?? throw new AmeriabankApiException(
                     AmeriabankFailureKind.Transport,
                     $"{AmeriabankOperations.GetPaymentDetails}: the refunded total is not an exact amount.");
@@ -208,7 +209,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
             return instruction.GatewayOrderId;
         }
 
-        return await SendRefundAsync(client, instruction.GatewayOrderId, instruction.AmountMinor, ct);
+        return await SendRefundAsync(client, instruction.GatewayOrderId, instruction.AmountMinor, Currency(), ct);
     }
 
     /// <inheritdoc/>
@@ -318,13 +319,14 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <param name="client">The bank's calls.</param>
     /// <param name="gatewayOrderId">The gateway's <c>PaymentID</c>.</param>
     /// <param name="amountMinor">The amount to give back, in minor units.</param>
+    /// <param name="currency">The ISO 4217 numeric code of the currency of the payment.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <returns>The payment id.</returns>
     /// <exception cref="AmeriabankApiException">The bank refused the refund or the call failed.</exception>
     private static async Task<string> SendRefundAsync(
-        IAmeriabankApi client, string gatewayOrderId, long amountMinor, CancellationToken ct)
+        IAmeriabankApi client, string gatewayOrderId, long amountMinor, string currency, CancellationToken ct)
     {
-        await client.RefundPaymentAsync(gatewayOrderId, AmeriabankAmounts.ToMajor(amountMinor), ct);
+        await client.RefundPaymentAsync(gatewayOrderId, AmeriabankAmounts.ToMajor(amountMinor, currency), ct);
         return gatewayOrderId;
     }
 
