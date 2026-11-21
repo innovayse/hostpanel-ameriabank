@@ -4,6 +4,16 @@ All notable changes to this plugin are documented in this file. The format is ba
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-21
+
+A minor release; `minHostVersion` is unchanged and the SDK moves from 3.7.0 to 3.11.0.
+
+### Changed
+
+- The plugin is built on `Hostpanel.Sdk` 3.11.0.
+- Amounts are converted between minor and major units with `PluginMoney` of the SDK, using the decimals of the currency, instead of a fixed factor of 100. The four currencies the plugin offers all have two decimals, so nothing changes for them. The conversion to and from the decimal number the bank sends stays in the plugin, because the bank's API carries amounts as numbers and not as text.
+- The `RefundAsync(string, long, CancellationToken)` override stays, because the plugin really refunds through it.
+
 ## [1.1.0] - 2026-11-20
 
 ### Added

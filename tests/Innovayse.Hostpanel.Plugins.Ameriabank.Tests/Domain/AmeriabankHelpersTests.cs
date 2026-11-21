@@ -1,3 +1,5 @@
+using System.Globalization;
+using Hostpanel.Sdk.Plugins.Payment;
 using Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 
 namespace Innovayse.Hostpanel.Plugins.Ameriabank.Tests.Domain;
@@ -125,13 +127,13 @@ public class AmeriabankHelpersTests
     [Fact]
     public void Amounts_RoundTripBetweenMinorAndMajor()
     {
-        Assert.Equal(1200.00m, AmeriabankAmounts.ToMajor(120000));
-        Assert.Equal(0.05m, AmeriabankAmounts.ToMajor(5));
-        Assert.Equal(120000L, AmeriabankAmounts.ToMinor(1200.00m));
+        Assert.Equal(1200.00m, AmeriabankAmounts.ToMajor(120000, "051"));
+        Assert.Equal(0.05m, AmeriabankAmounts.ToMajor(5, "051"));
+        Assert.Equal(120000L, AmeriabankAmounts.ToMinor(1200.00m, "051"));
     }
 
     /// <summary>
-    /// A gateway amount with more than two decimals, or too large for a long, is unknown and never rounded.
+    /// A gateway amount with more decimals than the currency has, or too large for a long, is unknown and never rounded.
     /// </summary>
     /// <param name="major">The amount in major units.</param>
     [Theory]
@@ -141,7 +143,9 @@ public class AmeriabankHelpersTests
     [InlineData("-79228162514264337593543950335")]
     public void ToMinor_ReturnsNullWhenTheAmountIsNotExactToTheMinorUnit(string major)
     {
-        Assert.Null(AmeriabankAmounts.ToMinor(decimal.Parse(major, System.Globalization.CultureInfo.InvariantCulture)));
+        var amount = decimal.Parse(major, CultureInfo.InvariantCulture);
+
+        Assert.Null(AmeriabankAmounts.ToMinor(amount, "051"));
     }
 
     /// <summary>Numeric and alphabetic codes both normalise to the numeric one; anything else is unsupported.</summary>
@@ -161,6 +165,22 @@ public class AmeriabankHelpersTests
     public void Currencies_NormaliseToTheNumericCode(string? input, string? expected)
     {
         Assert.Equal(expected, AmeriabankCurrencies.ToNumeric(input));
+    }
+
+    /// <summary>
+    /// Every currency the plugin charges in is known to the SDK by its numeric code, with the two minor unit digits the
+    /// amounts of this plugin rely on.
+    /// </summary>
+    [Fact]
+    public void Currencies_EverySupportedCodeIsKnownToTheSdk()
+    {
+        var numerics = Enumerable.Range(0, 1000)
+            .Select(n => AmeriabankCurrencies.ToNumeric(n.ToString("000", CultureInfo.InvariantCulture)))
+            .OfType<string>()
+            .ToList();
+
+        Assert.Equal(["051", "643", "840", "978"], numerics.Order(StringComparer.Ordinal));
+        Assert.All(numerics, n => Assert.Equal(2, PluginMoney.GetMinorUnitDigits(n)));
     }
 
     /// <summary>Armenian is <c>am</c> on the page, and a language the page lacks falls back to English.</summary>

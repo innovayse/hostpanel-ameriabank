@@ -95,7 +95,7 @@ internal sealed class AmeriabankStatusMapper
             return Hold(raw, paymentId, CurrencyUnknown);
         }
 
-        var amountMinor = CapturedAmountMinor(details);
+        var amountMinor = CapturedAmountMinor(details, currency);
         if (amountMinor is not > 0)
         {
             return Hold(raw, paymentId, AmountNotPositive);
@@ -130,10 +130,11 @@ internal sealed class AmeriabankStatusMapper
     /// refuses a paid status whose amount differs from the invoice.
     /// </summary>
     /// <param name="details">The payment details.</param>
+    /// <param name="currency">The ISO 4217 numeric code of the currency the bank charged in.</param>
     /// <returns>
     /// The amount in minor units, or <see langword="null"/> when the bank reported no deposited or approved amount.
     /// </returns>
-    private static long? CapturedAmountMinor(AmeriabankPaymentDetails details)
+    private static long? CapturedAmountMinor(AmeriabankPaymentDetails details, string currency)
     {
         // The registered amount is deliberately not a fallback: it is what we asked for, not what the bank took, and
         // reporting it would let a paid status with no captured amount pass the host's amount check.
@@ -142,6 +143,6 @@ internal sealed class AmeriabankStatusMapper
             : details.ApprovedAmount is > 0m
                 ? details.ApprovedAmount
                 : null;
-        return major is null ? null : AmeriabankAmounts.ToMinor(major.Value);
+        return major is null ? null : AmeriabankAmounts.ToMinor(major.Value, currency);
     }
 }

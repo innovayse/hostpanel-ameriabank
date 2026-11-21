@@ -3,7 +3,7 @@
     <RootNamespace>Innovayse.Hostpanel.Plugins.Ameriabank</RootNamespace>
     <AssemblyName>Innovayse.Hostpanel.Plugins.Ameriabank</AssemblyName>
     <!-- Keep in step with "version" in plugin.json; the release workflow refuses a tag that disagrees with either. -->
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Description>Ameriabank vPOS 3.x card payment gateway plugin for Hostpanel.</Description>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
