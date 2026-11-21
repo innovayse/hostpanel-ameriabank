@@ -13,6 +13,7 @@ Card payments through the Ameriabank vPOS 3.x hosted payment page, as an externa
 ([`Hostpanel.Sdk` 3.11.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
 The manifest's `sdkVersion` of `1.0` is the plugin contract level the host checks, not the version of the SDK package:
 the package is at 3.11.0 while the contract level it implements is still 1.0.
+The plugin needs Hostpanel **0.8.0** or later (`minHostVersion`), the first host release that ships `Hostpanel.Sdk` 3.11.0.
 
 The plugin registers a payment, sends the payer to the bank's page, and decides whether the invoice is paid
 by asking the bank (`GetPaymentDetails`), not by trusting the parameters of the return address. It can also

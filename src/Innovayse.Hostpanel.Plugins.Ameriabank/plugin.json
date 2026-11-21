@@ -13,7 +13,7 @@
   "entryPoint": "Innovayse.Hostpanel.Plugins.Ameriabank.Application.AmeriabankPaymentGateway",
   "sdkVersion": "1.0",
   "license": "Proprietary",
-  "minHostVersion": "0.4.0",
+  "minHostVersion": "0.8.0",
   "permissions": [],
   "capabilities": ["storedCredentials"],
   "documentationUrl": "https://github.com/innovayse/hostpanel-ameriabank#readme",

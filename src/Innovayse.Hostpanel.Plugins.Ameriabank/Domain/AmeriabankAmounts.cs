@@ -14,6 +14,7 @@ internal static class AmeriabankAmounts
     /// <param name="amountMinor">Amount in minor units.</param>
     /// <param name="currency">The ISO 4217 numeric code of the currency, for example <c>051</c>.</param>
     /// <returns>The amount in major units, with the decimals of the currency.</returns>
+    /// <exception cref="ArgumentException"><paramref name="currency"/> is not a currency the SDK knows.</exception>
     public static decimal ToMajor(long amountMinor, string currency)
     {
         return decimal.Parse(PluginMoney.ToDecimalText(amountMinor, currency), CultureInfo.InvariantCulture);
