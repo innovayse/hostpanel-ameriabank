@@ -222,6 +222,10 @@ Unit tests cannot prove the assumptions above. With sandbox credentials (`Client
 4. A declined card reads as declined and an abandoned page stays pending.
 5. A full and a partial refund succeed, and a cancel before the day closes succeeds.
 
+## Brand assets
+
+The Ameriabank mark in `assets/icon.svg` and on the marketplace cover is the official mark published by Ameriabank, taken from the logo at https://ameriabank.am/Portals/0/Logo/Ameriabank%20green.svg (from https://ameriabank.am), with its path data and colour unaltered. The name and logo belong to their owner. They are used here only to identify the integration, and they do not mean the owner endorses this plugin. The plugin's licence does not cover the logo.
+
 ## License
 
 Proprietary, all rights reserved by Innovayse. See [LICENSE](LICENSE).
