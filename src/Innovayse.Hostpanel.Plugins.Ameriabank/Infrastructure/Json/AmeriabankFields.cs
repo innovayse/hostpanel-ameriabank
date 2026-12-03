@@ -31,6 +31,9 @@ internal static class AmeriabankFields
     /// <summary>Request: the payment service type (one-stage or two-stage).</summary>
     public const string PaymentServiceType = "PaymentServiceType";
 
+    /// <summary>Request: how long the payer has to pay, in seconds.</summary>
+    public const string Timeout = "Timeout";
+
     /// <summary>Request: the optional description shown to the payer.</summary>
     public const string Description = "Description";
 

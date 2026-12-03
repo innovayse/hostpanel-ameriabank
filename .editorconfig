@@ -16,9 +16,17 @@ max_line_length = 120
 indent_size = 4
 
 # ── Documentation — every member, every project (see rules/documentation.md) ─────────────
-# CS1591 covers public members only. Private and internal members are held to the same rule by review and by
-# rules/documentation.md; the build does not check them (StyleCop is not referenced).
+# CS1591 covers public members only. SA1600 (StyleCop.Analyzers, see stylecop.json) covers every member, private
+# ones included; every other StyleCop rule is switched off, they are not house rules.
 dotnet_diagnostic.CS1591.severity = error
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
+dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
+dotnet_diagnostic.SA1600.severity = error
 
 # ── Braces on every block (see rules/code-style.md) ──────────────────────────────────────
 csharp_prefer_braces = true:error

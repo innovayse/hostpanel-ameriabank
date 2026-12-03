@@ -58,6 +58,16 @@ public class PluginManifestTests
         Assert.True(typeof(IStoredCredentialPlugin).IsAssignableFrom(typeof(AmeriabankPaymentGateway)));
     }
 
+    /// <summary>The manifest names the SDK package it is built on and the first host release that ships it.</summary>
+    [Fact]
+    public void Manifest_DeclaresTheSdkPackageAndTheHostThatShipsIt()
+    {
+        var manifest = ReadManifest();
+
+        Assert.Equal("3.19.0", manifest.GetProperty("sdkPackageVersion").GetString());
+        Assert.Equal("0.12.0", manifest.GetProperty("minHostVersion").GetString());
+    }
+
     /// <summary>The manifest version equals the assembly version, which the release workflow also checks against the tag.</summary>
     [Fact]
     public void Manifest_VersionMatchesTheAssembly()

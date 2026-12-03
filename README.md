@@ -10,10 +10,10 @@
 
 Card payments through the Ameriabank vPOS 3.x hosted payment page, as an external payment plugin for
 [Hostpanel](https://github.com/innovayse/hostpanel), published by Innovayse. It is built only against the plugin SDK
-([`Hostpanel.Sdk` 3.11.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
+([`Hostpanel.Sdk` 3.19.0 on nuget.org](https://www.nuget.org/packages/Hostpanel.Sdk)), never against the host.
 The manifest's `sdkVersion` of `1.0` is the plugin contract level the host checks, not the version of the SDK package:
-the package is at 3.11.0 while the contract level it implements is still 1.0.
-The plugin needs Hostpanel **0.8.0** or later (`minHostVersion`), the first host release that ships `Hostpanel.Sdk` 3.11.0.
+the package is at 3.19.0 (the manifest's `sdkPackageVersion`) while the contract level it implements is still 1.0.
+The plugin needs Hostpanel **0.12.0** or later (`minHostVersion`), the first host release that ships `Hostpanel.Sdk` 3.19.0.
 
 The plugin registers a payment, sends the payer to the bank's page, and decides whether the invoice is paid
 by asking the bank (`GetPaymentDetails`), not by trusting the parameters of the return address. It can also
@@ -113,7 +113,10 @@ recalled. They are the first things to confirm with sandbox credentials, and eac
 10. **HTTP 401** means rejected credentials. The bank is expected to answer 200 with a response code for
     business errors; a non-JSON answer of any status is a transport failure.
 11. **The `GetPaymentDetails` answer has no `PaymentID`.** The bank's help page for the operation (`https://servicestest.ameriabank.am/VPOS/help/Api/POST-api-VPOS-GetPaymentDetails`) lists the id in the request only, so the answer is the bank's reply to the id that was posted and no id is compared. Confirm with a sandbox answer.
-12. **Two-stage payments** (`ConfirmPayment`) need a capture contract in the SDK and are out of scope.
+12. **Two-stage payments** (`ConfirmPayment`) need a capture contract in the SDK (`Hostpanel.Sdk` 3.19.0 has none) and are out of scope.
+12a. **`Timeout`** of `InitPayment` is an integer the public help page lists without a unit. It is sent as seconds, at most 1200 and only
+    when the invoice has at least 60 seconds left (`PaymentInstruction.DueAt`); otherwise it is left out and the bank's default applies.
+    Confirm the unit with sandbox credentials. It lives in one place, `AmeriabankTimeouts`.
 13. **Card bindings** (read from the bank's help page, never run against the sandbox): `CardHolderID` accepts the host's client
     reference (ASCII letters, digits, hyphen, underscore, at most 64); `PaymentType` 6 (`BindingMainRest`) is what the binding
     operations expect; `GetBindings` and `DeactivateBinding` answer the text code `00` on success; `GetBindings` returns
@@ -142,9 +145,8 @@ The tests use a fake HTTP handler (`tests/Innovayse.Hostpanel.Plugins.Ameriabank
 never reach the bank. `PluginManifestTests` pins `plugin.json` to the code: settings keys, entry point, version and SDK major,
 and `Architecture/LayerDependencyTests` pins the layer rules.
 
-Documentation of private and internal members, like the rest of `rules/documentation.md`, is enforced by review and by
-the rules, not by the build: the build fails on a missing summary of a public member (`CS1591`) and on a missing brace,
-nothing more.
+The build enforces `rules/documentation.md`: it fails on a missing summary of any member, private ones included
+(`SA1600` from `StyleCop.Analyzers`, configured in `stylecop.json`, every other StyleCop rule off), and on a missing brace.
 
 ### Layout
 

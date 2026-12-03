@@ -10,6 +10,9 @@ namespace Innovayse.Hostpanel.Plugins.Ameriabank.Domain;
 /// <param name="CardHolderId">
 /// The <c>CardHolderID</c> to bind the payer's card under; null for a payment that does not save the card.
 /// </param>
+/// <param name="TimeoutSeconds">
+/// How long the payer has to pay, in seconds (see <see cref="AmeriabankTimeouts"/>); null leaves the bank's default.
+/// </param>
 internal sealed record AmeriabankInitRequest(
     long OrderId,
     decimal Amount,
@@ -17,4 +20,5 @@ internal sealed record AmeriabankInitRequest(
     string BackUrl,
     string? Description,
     string? Opaque,
-    string? CardHolderId = null);
+    string? CardHolderId = null,
+    int? TimeoutSeconds = null);

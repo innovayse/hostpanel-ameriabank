@@ -203,7 +203,7 @@ internal sealed class AmeriabankStoredCredentialService
         {
             GatewayPaymentState.Paid => new StoredChargeLookup(
                 true, StoredChargeOutcome.Succeeded, status.TransactionId, status.AmountMinor, status.Currency, null),
-            GatewayPaymentState.Declined => new StoredChargeLookup(true, StoredChargeOutcome.Declined, null, null, null, null),
+            GatewayPaymentState.Declined or GatewayPaymentState.Reversed => new StoredChargeLookup(true, StoredChargeOutcome.Declined, null, null, null, null),
             _ => new StoredChargeLookup(true, StoredChargeOutcome.Pending, null, null, null, null),
         };
     }

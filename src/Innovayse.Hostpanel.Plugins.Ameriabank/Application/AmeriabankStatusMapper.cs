@@ -35,8 +35,8 @@ internal sealed class AmeriabankStatusMapper
 
     /// <summary>
     /// Maps payment details to a status. A payment is paid only when the bank reports it deposited with response code
-    /// "00"; a status that names no order, or one that is still open, is pending; a reversed, refunded or declined
-    /// order is declined.
+    /// "00"; a status that names no order, or one that is still open, is pending; an order the bank reversed is reversed; a
+    /// refunded or declined one is declined.
     /// </summary>
     /// <param name="details">The payment details the bank answered.</param>
     /// <param name="paymentId">The payment id the host asked about.</param>
@@ -66,7 +66,12 @@ internal sealed class AmeriabankStatusMapper
                     details.ResponseCode);
                 return new GatewayPaymentStatus(GatewayPaymentState.Pending, null, raw);
 
+            // The bank took back an authorised payment: the SDK has a state for exactly that, so the host can reopen
+            // the invoice if it had settled it.
             case AmeriabankOrderStatusCode.Reversed:
+                return new GatewayPaymentStatus(GatewayPaymentState.Reversed, null, raw);
+
+            // The SDK has no refunded state yet, and the refund went through the host, which has recorded it.
             case AmeriabankOrderStatusCode.Refunded:
             case AmeriabankOrderStatusCode.Declined:
                 return new GatewayPaymentStatus(GatewayPaymentState.Declined, null, raw);

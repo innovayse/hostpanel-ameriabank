@@ -4,6 +4,26 @@ All notable changes to this plugin are documented in this file. The format is ba
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the plugin follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-03
+
+A minor release; `minHostVersion` is now 0.12.0 and the SDK moves from 3.11.0 to 3.19.0.
+
+### Added
+
+- A payment carries the `Timeout` of `InitPayment`, worked out from the invoice's due moment (`PaymentInstruction.DueAt`): the time left in seconds, at most 20 minutes, and left out when the invoice has less than a minute left or no deadline.
+- A payment the bank reversed (order status 3) is reported as `GatewayPaymentState.Reversed` instead of declined, so the host can reopen an invoice it had settled. A stored card charge that ends reversed is still declined.
+- The build now fails on a missing summary of any member, private ones included (`SA1600`, `stylecop.json`).
+
+### Changed
+
+- The plugin is built on `Hostpanel.Sdk` 3.19.0; the manifest declares `sdkPackageVersion` 3.19.0 and `minHostVersion` 0.12.0, the first host release with that SDK.
+
+### Not done
+
+- Two stage payments (`ConfirmPayment`) and the authorized and refunded payment states need a capture contract and more states in the SDK, which 3.19.0 does not have (innovayse/hostpanel-sdk#95). A refunded order stays declined.
+- Shared helpers for description sanitising and the refund skip are not in the SDK, so the copies stay here.
+- Confirming the README's assumptions against the sandbox needs a live account.
+
 ## [1.2.0] - 2026-11-21
 
 A minor release; `minHostVersion` is now 0.8.0 and the SDK moves from 3.7.0 to 3.11.0.
