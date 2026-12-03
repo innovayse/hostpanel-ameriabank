@@ -79,11 +79,24 @@ public class AmeriabankPaymentGatewayStatusTests
         Assert.Null(status.TransactionId);
     }
 
-    /// <summary>A reversed, refunded or declined payment is declined, whatever code accompanies it.</summary>
+    /// <summary>A reversed payment is reported as reversed, whatever code accompanies it.</summary>
+    [Fact]
+    public async Task GetStatusAsync_WhenReversed_IsReversed()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(Details("3", "00"));
+        var gateway = TestGateway.Create(bank);
+
+        var status = await gateway.GetStatusAsync(PaymentId, CancellationToken.None);
+
+        Assert.Equal(GatewayPaymentState.Reversed, status.State);
+        Assert.Null(status.TransactionId);
+    }
+
+    /// <summary>A refunded or declined payment is declined, whatever code accompanies it.</summary>
     /// <param name="orderStatus">The status the bank reports.</param>
     /// <param name="responseCode">The response code that accompanies it.</param>
     [Theory]
-    [InlineData("3", "00")]
     [InlineData("4", "00")]
     [InlineData("6", "51")]
     public async Task GetStatusAsync_WhenFailedOrReturned_IsDeclined(string orderStatus, string responseCode)

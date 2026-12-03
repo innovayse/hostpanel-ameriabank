@@ -40,6 +40,9 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <summary>Shared HTTP helper that bounds the calls in time and size and checks the answering host.</summary>
     private readonly PluginHttp _pluginHttp;
 
+    /// <summary>Clock that tells how long the invoice has left to be paid.</summary>
+    private readonly TimeProvider _timeProvider;
+
     /// <summary>Reads a payment the same way for the hosted page flow and for a stored card charge.</summary>
     private readonly AmeriabankStatusMapper _statusMapper;
 
@@ -62,7 +65,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
     /// <param name="configuration">Configuration holding only this plugin's settings.</param>
     /// <param name="logger">Structured logger.</param>
     /// <param name="httpClient">HTTP client used for gateway calls.</param>
-    /// <param name="timeProvider">Clock that runs the deadline of every gateway call.</param>
+    /// <param name="timeProvider">Clock that runs the deadline of every gateway call and tells the invoice's time left.</param>
     internal AmeriabankPaymentGateway(
         IConfiguration configuration,
         ILogger<AmeriabankPaymentGateway> logger,
@@ -73,6 +76,7 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
         _logger = logger;
         _http = httpClient;
         _pluginHttp = new PluginHttp(timeProvider);
+        _timeProvider = timeProvider;
         _statusMapper = new AmeriabankStatusMapper(logger);
     }
 
@@ -112,7 +116,8 @@ public sealed class AmeriabankPaymentGateway : PaymentGatewayBase, IPaymentCance
                 BackUrl: instruction.ReturnUrl,
                 Description: instruction.Description,
                 Opaque: instruction.OrderNumber,
-                CardHolderId: cardHolderId),
+                CardHolderId: cardHolderId,
+                TimeoutSeconds: AmeriabankTimeouts.FromDueAt(instruction.DueAt, _timeProvider.GetUtcNow())),
             ct);
 
         var language = AmeriabankLanguages.ToPageLanguage(instruction.Language);

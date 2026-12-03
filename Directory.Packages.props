@@ -4,9 +4,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The plugin contract, pinned to the released 3.11.0 from nuget.org so a new SDK release never changes
+    <!-- The plugin contract, pinned to the released 3.19.0 from nuget.org so a new SDK release never changes
          this plugin by surprise. Move it deliberately, with a CHANGELOG entry. -->
-    <PackageVersion Include="Hostpanel.Sdk" Version="[3.11.0]" />
+    <PackageVersion Include="Hostpanel.Sdk" Version="[3.19.0]" />
+    <!-- Only rule SA1600 (documentation on every element) is switched on, with private members included, so the
+         build enforces rules/documentation.md. -->
+    <GlobalPackageReference Include="StyleCop.Analyzers" Version="1.2.0-beta.556" PrivateAssets="all" />
     <PackageVersion Include="Microsoft.Extensions.Http" Version="8.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="8.0.0" />
 

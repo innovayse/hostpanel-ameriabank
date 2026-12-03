@@ -86,6 +86,11 @@ internal sealed class AmeriabankApiClient : IAmeriabankApi
             body[AmeriabankFields.CardHolderId] = request.CardHolderId;
         }
 
+        if (request.TimeoutSeconds is { } timeout)
+        {
+            body[AmeriabankFields.Timeout] = timeout;
+        }
+
         var description = SanitizeDescription(request.Description);
         if (description is not null)
         {

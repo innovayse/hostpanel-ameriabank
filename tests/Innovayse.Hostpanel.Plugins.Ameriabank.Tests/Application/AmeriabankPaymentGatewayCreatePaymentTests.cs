@@ -44,6 +44,22 @@ public class AmeriabankPaymentGatewayCreatePaymentTests
         Assert.Equal("INV7-1755850000", body.GetProperty("Opaque").GetString());
     }
 
+    /// <summary>An invoice with a far deadline sends the longest timeout; one without a deadline sends none.</summary>
+    [Fact]
+    public async Task CreatePaymentAsync_SendsTheTimeoutOnlyForAnInvoiceWithADeadline()
+    {
+        var bank = new FakeHttpMessageHandler();
+        bank.EnqueueJson(InitOk);
+        bank.EnqueueJson(InitOk);
+        var gateway = TestGateway.Create(bank);
+
+        await gateway.CreatePaymentAsync(Instruction with { DueAt = DateTimeOffset.UtcNow.AddDays(7) }, CancellationToken.None);
+        await gateway.CreatePaymentAsync(Instruction, CancellationToken.None);
+
+        Assert.Equal(1200, bank.Requests[0].Json.GetProperty("Timeout").GetInt32());
+        Assert.False(bank.Requests[1].Json.TryGetProperty("Timeout", out _));
+    }
+
     /// <summary>The session holds the bank's payment id and the hosted page address of the test environment.</summary>
     [Fact]
     public async Task CreatePaymentAsync_ReturnsPaymentIdAndTestPageUrl()
